@@ -1,0 +1,25 @@
+Section / Metric,KLM-1.6 (Base),KLM-1.6-Chat (Instruct),KLM-1.6-v3 (Q4),KLM-1.6-v4 (Q4),KLM-1.6-v5 (Q4),Winner(s)
+"[Reasoning & Code] CodeIO Held-Out (N=50, greedy)",-,0.0%,10.0%,20.0%,Pending*,v4
+"[Reasoning & Code] GSM8K No-Tools (N=200, greedy)",-,5.0%,14.0%,20.0%,Pending*,v4
+[Reasoning & Code] GSM8K +QuickJS Tools (N=200),-,5.0%,17.0%,15.0%,Pending*,v3
+"[Reasoning & Code] GSM8K No-Tools (N=200, temp=0.7)",-,5.5%,10.0%,13.5%,Pending*,v4
+[Reasoning & Code] MMLU 0-Shot (N=200),-,24.0%,25.0%,25.5%,Pending*,v4
+"[Instruction Following & Fluency] IFEval Prompt Strict (N=150, greedy)",-,30.0%,52.7%,38.7%,Pending*,v3
+"[Instruction Following & Fluency] IFEval Prompt Loose (N=150, greedy)",-,30.7%,55.3%,40.7%,Pending*,v3
+"[Instruction Following & Fluency] IFEval Prompt Strict (N=150, temp=0.7)",-,58.7%,47.3%,46.7%,Pending*,Instruct
+"[Instruction Following & Fluency] IFEval Prompt Loose (N=150, temp=0.7)",-,60.7%,50.7%,49.3%,Pending*,Instruct
+[Instruction Following & Fluency] smol-smoltalk Fluency PPL (lower is better),-,-,5.4892,5.1345,Pending*,v4
+[Agentic Tools & Grounding] Custom & Parallel Tools (Gate 11),-,-,Single,100% (3/3),Pending (+Mask),v4
+[Agentic Tools & Grounding] Unseen Generalization (25! & mississippi),-,-,-,100% (2/2),Pending*,v4
+[Agentic Tools & Grounding] Live Stress + Time Suite (<100 MB RSS),-,-,7/7 (100%),8/8 (100%),Pending*,v4
+[Agentic Tools & Grounding] Native web_search Grounded QA,No,No,No,No,WinHTTP/curl,v5
+[Agentic Tools & Grounding] Automated Verification Gates Passed,-,-,10 / 10,12 / 12,Engine Ready*,v4
+[Edge & CUDA Efficiency (ctx=4096)] Native Context Window (tokens),"2,048","32,768","32,768","32,768","32,768","Instruct, v3, v4, v5"
+"[Edge & CUDA Efficiency (ctx=4096)] On-Disk Size (Q4 / Weights, lower better)",396.1 MB,396.1 MB,72.42 MB,72.42 MB,72.42 MB*,"v3, v4"
+"[Edge & CUDA Efficiency (ctx=4096)] CPU Peak RSS (ctx=4096, lower better)","1,359.7 MB","1,359.7 MB",74.95 MB,74.95 MB,~75 MB*,"v3, v4"
+[Edge & CUDA Efficiency (ctx=4096)] CPU Prefill Speed (6T),17.7 tk/s,17.7 tk/s,123.9 tk/s,155.6 tk/s,Pending*,v4
+"[Edge & CUDA Efficiency (ctx=4096)] CPU Decode Speed (6T, Peak)",17.7 tk/s,17.7 tk/s,121.1 tk/s,161.0 tk/s,Pending*,v4
+"[Edge & CUDA Efficiency (ctx=4096)] -cuda GPU VRAM (Q4, lower better)",PyTorch,PyTorch,86.9 MB,86.9 MB,86.9 MB,"v3, v4, v5"
+[Edge & CUDA Efficiency (ctx=4096)] Q4 Logit Cosine vs BF16,1.0000*,1.0000*,0.996051,0.996763,Pending*,v4
+[Base Pretraining Reference (Official Card)] ARC-Easy / ARC-Challenge (0-shot),61.1% / 33.5%,-,-,-,-,Base
+[Base Pretraining Reference (Official Card)] HellaSwag / PIQA / ArithMark-3 (0-shot),45.3% / 70.2% / 55.9%,-,-,-,-,Base

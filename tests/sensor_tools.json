@@ -1,0 +1,10 @@
+[
+  {
+    "name": "query_sensor",
+    "description": "Read the latest value of a metric from a building sensor zone.",
+    "parameters": {
+      "zone": "sensor zone id, e.g. 'B2-east'",
+      "metric": "one of: temperature, humidity, co2, occupancy"
+    }
+  }
+]

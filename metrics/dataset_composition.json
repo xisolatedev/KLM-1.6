@@ -1,0 +1,50 @@
+{
+  "version": "KLM-1.6-v3",
+  "license": "Apache-2.0",
+  "sources": [
+    {
+      "name": "hkust-nlp/CodeIO-PyEdu-Reasoning",
+      "license": "CC-BY-4.0 / MIT"
+    },
+    {
+      "name": "openai/gsm8k",
+      "license": "MIT"
+    },
+    {
+      "name": "Synthetic QuickJS & CLI Replay",
+      "license": "Apache-2.0"
+    }
+  ],
+  "stats": {
+    "train_v3_count": 35503,
+    "val_codeio_count": 300,
+    "val_codeio_by_type": {
+      "output": 150,
+      "input": 150
+    },
+    "share_pct": {
+      "codeio": 45.1,
+      "v2_replay": 52.9,
+      "targeted_fixes": 2.0
+    },
+    "train_by_category": {
+      "chat_replay": 1847,
+      "codeio_input": 8000,
+      "codeio_output": 6221,
+      "codeio_tool": 1779,
+      "fix_chained_calc_js": 159,
+      "fix_comprehension": 150,
+      "fix_greeting_restraint": 150,
+      "fix_js_recovery": 246,
+      "instruction": 1231,
+      "reasoning": 1539,
+      "tool_calc": 6148,
+      "tool_chained": 759,
+      "tool_cli": 1847,
+      "tool_custom": 1539,
+      "tool_js": 3221,
+      "tool_js_recovery": 667
+    },
+    "avg_tokens_train": 726.8
+  }
+}

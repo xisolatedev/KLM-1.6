@@ -1,0 +1,89 @@
+{
+  "version": "KLM-1.6-v3",
+  "status": "verified_10_of_10_gates",
+  "benchmarks_greedy": {
+    "codeio_n50": {
+      "n": 50,
+      "correct": 5,
+      "acc_pct": 10.0,
+      "out": 3,
+      "in": 2
+    },
+    "gsm8k_notools_n200": {
+      "n": 200,
+      "correct": 28,
+      "acc_pct": 14.0,
+      "tool_used": 0
+    },
+    "gsm8k_quickjs_n200": {
+      "n": 200,
+      "correct": 34,
+      "acc_pct": 17.0,
+      "tool_used": 197
+    },
+    "ifeval_n150": {
+      "n": 150,
+      "strict_pct": 52.7,
+      "loose_pct": 55.3
+    },
+    "mmlu_0shot_n200": {
+      "n": 200,
+      "correct": 50,
+      "acc_pct": 25.0
+    }
+  },
+  "benchmarks_temp07_top_p09": {
+    "ifeval_n150": {
+      "n": 150,
+      "strict_pct": 47.3,
+      "loose_pct": 50.7
+    },
+    "gsm8k_notools_n200": {
+      "n": 200,
+      "correct": 20,
+      "acc_pct": 10.0,
+      "tool_used": 0
+    }
+  },
+  "fluency_smol_smoltalk_n256_ppl": 5.4892,
+  "baselines": {
+    "base_greedy": {
+      "codeio": {
+        "n": 50,
+        "correct": 0,
+        "acc_pct": 0.0,
+        "out": 0,
+        "in": 0
+      },
+      "gsm8k": {
+        "n": 200,
+        "correct": 10,
+        "acc_pct": 5.0,
+        "tool_used": 0
+      },
+      "ifeval": {
+        "n": 150,
+        "strict_pct": 30.0,
+        "loose_pct": 30.7
+      },
+      "mmlu": {
+        "n": 200,
+        "correct": 48,
+        "acc_pct": 24.0
+      }
+    },
+    "base_temp07": {
+      "ifeval": {
+        "n": 150,
+        "strict_pct": 58.7,
+        "loose_pct": 60.7
+      },
+      "gsm8k": {
+        "n": 200,
+        "correct": 11,
+        "acc_pct": 5.5,
+        "tool_used": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+# Compiled binaries & object files
+*.exe
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+klm
+klm_v3
+klm_v4
+klm_v5
+build/
+
+# Large model weights (hosted on Hugging Face)
+*.gguf
+*.klmbin
+*.safetensors
+*.bin
+*.pt
+
+# Python / IDE
+__pycache__/
+*.pyc
+.venv/
+.vs/

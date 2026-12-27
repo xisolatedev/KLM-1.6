@@ -1,0 +1,72 @@
+{
+  "cpu_cool_reference": {
+    "PyTorch Base (F32)": {
+      "file_mb": 396.1,
+      "peak_rss_mb": 1359.66,
+      "decode_tps": 17.72,
+      "prefill_tps": 17.72,
+      "cosine": 1.0
+    },
+    "v3 Q4.gguf (klm_v3)": {
+      "file_mb": 72.42,
+      "peak_rss_mb": 74.95,
+      "prefill_tps": 123.93,
+      "decode_tps": 121.05,
+      "cosine": 0.996051
+    },
+    "v3 Q8_0.gguf (klm_v3)": {
+      "file_mb": 110.77,
+      "peak_rss_mb": 111.36,
+      "prefill_tps": 111.66,
+      "decode_tps": 102.68,
+      "cosine": 0.999973
+    },
+    "v3 BF16.gguf (klm_v3)": {
+      "file_mb": 198.79,
+      "peak_rss_mb": 191.16,
+      "prefill_tps": 73.04,
+      "decode_tps": 73.61,
+      "cosine": 1.0
+    }
+  },
+  "cpu_vs_cuda_verified": {
+    "Q4": {
+      "cpu_vs_cuda_cosine": 1.00000012,
+      "top1_match": true,
+      "cpu_prefill_tps": 94.75,
+      "cpu_decode_tps": 94.58,
+      "cpu_peak_rss_mb": 73.05,
+      "cuda_prefill_tps": 91.31,
+      "cuda_decode_tps": 84.18,
+      "cuda_peak_rss_mb": 159.07,
+      "cuda_info": "[CUDA] Accelerated on Quadro P3200 (sm_61, 86.9/6144 MB VRAM, CUDA Graphs)"
+    },
+    "Q8_0": {
+      "cpu_vs_cuda_cosine": 0.99999988,
+      "top1_match": true,
+      "cpu_prefill_tps": 92.95,
+      "cpu_decode_tps": 101.28,
+      "cpu_peak_rss_mb": 109.62,
+      "cuda_prefill_tps": 98.63,
+      "cuda_decode_tps": 82.95,
+      "cuda_peak_rss_mb": 195.72,
+      "cuda_info": "[CUDA] Accelerated on Quadro P3200 (sm_61, 123.5/6144 MB VRAM, CUDA Graphs)"
+    },
+    "BF16": {
+      "cpu_vs_cuda_cosine": 0.99999982,
+      "top1_match": true,
+      "cpu_prefill_tps": 60.8,
+      "cpu_decode_tps": 71.72,
+      "cpu_peak_rss_mb": 188.89,
+      "cuda_prefill_tps": 107.84,
+      "cuda_decode_tps": 85.95,
+      "cuda_peak_rss_mb": 279.68,
+      "cuda_info": "[CUDA] Accelerated on Quadro P3200 (sm_61, 207.4/6144 MB VRAM, CUDA Graphs)"
+    }
+  },
+  "cuda_gpu_vram_mb": {
+    "Q4": 86.9,
+    "Q8_0": 123.5,
+    "BF16": 207.4
+  }
+}
