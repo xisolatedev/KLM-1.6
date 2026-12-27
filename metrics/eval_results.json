@@ -1,0 +1,107 @@
+{
+  "version": "KLM-1.6-v4",
+  "status": "verified_12_of_12_gates",
+  "benchmarks_greedy": {
+    "codeio_n50": {
+      "n": 50,
+      "correct": 10,
+      "acc_pct": 20.0,
+      "out": 4,
+      "in": 6
+    },
+    "gsm8k_notools_n200": {
+      "n": 200,
+      "correct": 40,
+      "acc_pct": 20.0,
+      "tool_used": 0
+    },
+    "gsm8k_quickjs_n200": {
+      "n": 200,
+      "correct": 30,
+      "acc_pct": 15.0,
+      "tool_used": 196
+    },
+    "ifeval_n150": {
+      "n": 150,
+      "strict_pct": 38.7,
+      "loose_pct": 40.7
+    },
+    "mmlu_0shot_n200": {
+      "n": 200,
+      "correct": 51,
+      "acc_pct": 25.5
+    }
+  },
+  "benchmarks_temp07_top_p09": {
+    "ifeval_n150": {
+      "n": 150,
+      "strict_pct": 46.7,
+      "loose_pct": 49.3
+    },
+    "gsm8k_notools_n200": {
+      "n": 200,
+      "correct": 27,
+      "acc_pct": 13.5,
+      "tool_used": 0
+    }
+  },
+  "fluency_smol_smoltalk_n256_ppl": {
+    "v3": 5.4892,
+    "v4": 5.1345,
+    "delta_pct": -6.46
+  },
+  "unseen_custom_parallel_restraint_gate11": "3/3 (100%)",
+  "unseen_fact25_and_mississippi_gate12": "2/2 (100%, 1-shot)",
+  "baselines": {
+    "base_greedy": {
+      "codeio": {
+        "n": 50,
+        "correct": 0,
+        "acc_pct": 0.0,
+        "out": 0,
+        "in": 0
+      },
+      "gsm8k": {
+        "n": 200,
+        "correct": 10,
+        "acc_pct": 5.0,
+        "tool_used": 0
+      },
+      "ifeval": {
+        "n": 150,
+        "strict_pct": 30.0,
+        "loose_pct": 30.7
+      },
+      "mmlu": {
+        "n": 200,
+        "correct": 48,
+        "acc_pct": 24.0
+      }
+    },
+    "v3_greedy": {
+      "codeio": {
+        "n": 50,
+        "correct": 5,
+        "acc_pct": 10.0,
+        "out": 3,
+        "in": 2
+      },
+      "gsm8k": {
+        "n": 200,
+        "correct": 28,
+        "acc_pct": 14.0,
+        "tool_used": 0
+      },
+      "ifeval": {
+        "n": 150,
+        "strict_pct": 52.7,
+        "loose_pct": 55.3
+      },
+      "mmlu": {
+        "n": 200,
+        "correct": 50,
+        "acc_pct": 25.0
+      }
+    }
+  }
+}

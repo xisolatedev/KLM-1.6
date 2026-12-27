@@ -1,0 +1,65 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_weather",
+      "description": "Get the current weather conditions and temperature for a city.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "City name, e.g. 'Tokyo' or 'Chicago'"
+          }
+        },
+        "required": ["city"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "convert_currency",
+      "description": "Convert a monetary amount from one currency code to another.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Amount to convert"
+          },
+          "from_curr": {
+            "type": "string",
+            "description": "3-letter source currency code, e.g. 'USD'"
+          },
+          "to_curr": {
+            "type": "string",
+            "description": "3-letter target currency code, e.g. 'EUR'"
+          }
+        },
+        "required": ["amount", "from_curr", "to_curr"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_timer",
+      "description": "Set a countdown timer for a given number of minutes with a label.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "description": "Duration in minutes"
+          },
+          "label": {
+            "type": "string",
+            "description": "Short timer label, e.g. 'tea'"
+          }
+        },
+        "required": ["minutes", "label"]
+      }
+    }
+  }
+]
