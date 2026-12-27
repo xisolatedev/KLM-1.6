@@ -1,34 +1,86 @@
 {
-  "version": "KLM-1.6-v4",
-  "license": "Apache-2.0 (100% Permissive Provenance \u2014 Zero Share-Alike)",
+  "version": "KLM-1.6-V4",
+  "license": "Apache-2.0",
   "sources": [
     {
       "name": "interstellarninja/hermes_reasoning_tool_use",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "role": "new_v4"
     },
     {
       "name": "AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "role": "new_v4"
     },
     {
       "name": "HuggingFaceTB/smol-smoltalk",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "role": "new_v4"
     },
     {
       "name": "nvidia/Llama-Nemotron-Post-Training-Dataset",
-      "license": "CC-BY-4.0"
+      "license": "CC-BY-4.0",
+      "role": "new_v4"
     },
     {
       "name": "nvidia/OpenCodeReasoning",
-      "license": "CC-BY-4.0"
+      "license": "CC-BY-4.0",
+      "role": "new_v4"
     },
     {
       "name": "nvidia/SWE-Zero-openhands-trajectories",
-      "license": "CC-BY-4.0"
+      "license": "CC-BY-4.0",
+      "role": "new_v4"
     },
     {
       "name": "hkust-nlp/CodeIO-PyEdu-Reasoning",
-      "license": "CC-BY-4.0 / MIT"
+      "license": "ODC-By",
+      "role": "v3_replay"
+    },
+    {
+      "name": "openai/gsm8k",
+      "license": "MIT",
+      "role": "v3_replay"
+    },
+    {
+      "name": "HuggingFaceTB/smoltalk2",
+      "license": "HuggingFaceTB",
+      "role": "v3_replay"
+    },
+    {
+      "name": "AnishJoshi/nl2bash-custom",
+      "license": "Custom / Open",
+      "role": "v3_replay"
+    },
+    {
+      "name": "HuggingFaceH4/ultrachat_200k",
+      "license": "MIT",
+      "role": "v3_replay"
+    },
+    {
+      "name": "HuggingFaceTB/smoltalk",
+      "license": "HuggingFaceTB",
+      "role": "v3_replay"
+    },
+    {
+      "name": "argilla/ifeval-like-data",
+      "license": "Other",
+      "role": "v3_replay"
+    },
+    {
+      "name": "meta-math/MetaMathQA",
+      "license": "MIT",
+      "role": "v3_replay"
+    },
+    {
+      "name": "NousResearch/hermes-function-calling-v1",
+      "license": "Apache-2.0",
+      "role": "v3_replay"
+    },
+    {
+      "name": "Synthetic Custom-Tool, Parallel, Restraint, QuickJS & Live-Time Traces",
+      "license": "Apache-2.0",
+      "role": "new_v4_and_replay"
     }
   ],
   "stats": {
