@@ -2,9 +2,6 @@
   <img src="assets/banner.png" alt="KLM-1.6-V3 Banner" width="100%" />
 </p>
 
-<p align="center">
-  <img src="assets/icon_256.png" alt="KLM-1.6-V3 Icon" width="72" />
-</p>
 
 <h1 align="center">KLM-1.6-V3 Engine</h1>
 
