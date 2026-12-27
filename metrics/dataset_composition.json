@@ -1,17 +1,49 @@
 {
-  "version": "KLM-1.6-v3",
+  "version": "KLM-1.6-V3",
   "license": "Apache-2.0",
   "sources": [
     {
       "name": "hkust-nlp/CodeIO-PyEdu-Reasoning",
-      "license": "CC-BY-4.0 / MIT"
+      "license": "ODC-By"
     },
     {
       "name": "openai/gsm8k",
       "license": "MIT"
     },
     {
-      "name": "Synthetic QuickJS & CLI Replay",
+      "name": "HuggingFaceTB/smoltalk2",
+      "license": "HuggingFaceTB"
+    },
+    {
+      "name": "AnishJoshi/nl2bash-custom",
+      "license": "Custom / Open"
+    },
+    {
+      "name": "HuggingFaceH4/ultrachat_200k",
+      "license": "MIT"
+    },
+    {
+      "name": "HuggingFaceTB/smoltalk",
+      "license": "HuggingFaceTB"
+    },
+    {
+      "name": "argilla/ifeval-like-data",
+      "license": "Other"
+    },
+    {
+      "name": "meta-math/MetaMathQA",
+      "license": "MIT"
+    },
+    {
+      "name": "interstellarninja/hermes_reasoning_tool_use",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "NousResearch/hermes-function-calling-v1",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "Synthetic QuickJS, CLI, Error-Recovery & Live-Time Traces",
       "license": "Apache-2.0"
     }
   ],
