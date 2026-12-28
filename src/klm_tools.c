@@ -402,6 +402,9 @@ int klm_tools_register_builtins(klm_tool_registry_t *reg) {
     add_tool(reg, "run_javascript",
              "{\"name\": \"run_javascript\", \"description\": \"Run sandboxed ES2023 JS (BigInt, Math, loops, strings, arrays; 4MB/500ms cap). Returns stdout and result.\", \"parameters\": {\"code\": \"JavaScript code\"}}",
              NULL);
+    add_tool(reg, "web_search",
+             "{\"name\": \"web_search\", \"description\": \"Search the web for up-to-date facts and verify knowledge (returns up to 3 concise snippets).\", \"parameters\": {\"query\": \"search query\", \"max_results\": \"optional max results (1-3)\"}}",
+             NULL);
     add_tool(reg, "run_command",
              "{\"name\": \"run_command\", \"description\": \"Run a shell command and return stdout and exit_code.\", \"parameters\": {\"cmd\": \"command line\"}}",
              NULL);
@@ -643,14 +646,11 @@ size_t klm_tools_format_system_prompt(const klm_tool_registry_t *reg,
 size_t klm_tools_format_system_prompt_ex(const klm_tool_registry_t *reg,
                                          const char *base_system, const char *current_time,
                                          bool think, char *out, size_t out_cap) {
+    /* Prefix-friendly ordering: static base_system + tool definitions FIRST,
+     * dynamic Current date and time AFTER tools (right before /think). */
     size_t pos = 0;
     bool has_text = false;
-    if (current_time && current_time[0]) {
-        pos += (size_t)snprintf(out + pos, out_cap - pos, "Current date and time: %s", current_time);
-        has_text = true;
-    }
     if (base_system && base_system[0]) {
-        if (has_text && pos + 2 < out_cap) pos += (size_t)snprintf(out + pos, out_cap - pos, "\n");
         pos += (size_t)snprintf(out + pos, out_cap - pos, "%s", base_system);
         has_text = true;
     }
@@ -668,6 +668,16 @@ size_t klm_tools_format_system_prompt_ex(const klm_tool_registry_t *reg,
             "Each tool result will be returned in a tool message.\n"
             "Only call a tool when needed; if no declared tool applies or the answer is already known, answer directly without calling any tool.\n"
             "Always reason step by step inside <think>...</think> BEFORE calling any tool AND AFTER reading every tool result to verify the answer.");
+        has_text = true;
+    }
+    if (current_time && current_time[0]) {
+        while (pos > 0 && (out[pos - 1] == ' ' || out[pos - 1] == '\n' || out[pos - 1] == '\r' || out[pos - 1] == '\t')) {
+            out[--pos] = '\0';
+        }
+        if (has_text && pos + 2 < out_cap) {
+            pos += (size_t)snprintf(out + pos, out_cap - pos, "\n\n");
+        }
+        pos += (size_t)snprintf(out + pos, out_cap - pos, "Current date and time: %s", current_time);
         has_text = true;
     }
     while (pos > 0 && (out[pos - 1] == ' ' || out[pos - 1] == '\n' || out[pos - 1] == '\r' || out[pos - 1] == '\t')) {
@@ -850,6 +860,126 @@ static const char *build_context_js_hint(const char *code, const char *result_js
     return "Hint: Check your JavaScript logic, redeclare all variables cleanly, and return JSON.stringify({...}).";
 }
 
+/* Constrained tool-name logit mask + runaway numeric/repetition guard inside <tool_call>...</tool_call>. */
+int klm_tool_decode_guard(const klm_tool_registry_t *reg, const void *tok_ptr,
+                          const char *reply_so_far, float *logits, uint32_t real_vocab) {
+    if (!reg || reg->count <= 0 || !reply_so_far || !logits) return 0;
+    const klm_tokenizer_t *tok = (const klm_tokenizer_t *)tok_ptr;
+
+    /* Locate last unclosed <tool_call> after </think> (if present) */
+    const char *scan = strstr(reply_so_far, "</think>");
+    scan = scan ? (scan + 8) : reply_so_far;
+    const char *last_open = NULL;
+    for (const char *p = scan; (p = strstr(p, "<tool_call>")) != NULL; p += 11) {
+        last_open = p;
+    }
+    if (!last_open) return 0;
+    if (strstr(last_open + 11, "</tool_call>") != NULL) return 0;
+
+    const char *tc_body = last_open + 11;
+    size_t body_len = strlen(tc_body);
+
+    /* 1. Runaway numeric-list or repeating-cycle detector inside <tool_call> */
+    if (body_len > 120) {
+        int comma_nums = 0;
+        const char *q = tc_body;
+        while (*q) {
+            if (*q == ',') {
+                const char *r = q + 1;
+                while (*r == ' ') r++;
+                if (isdigit((unsigned char)*r)) {
+                    comma_nums++;
+                    if (comma_nums >= 18) return 1; /* runaway numeric list like [2,3,5,...,99 */
+                } else {
+                    comma_nums = 0;
+                }
+            }
+            q++;
+        }
+        /* Detect exact repeating suffix cycle (period 6..40 repeated 4x) */
+        for (size_t per = 6; per <= 40 && per * 4 <= body_len; per++) {
+            const char *tail = tc_body + body_len - per;
+            if (memcmp(tail, tail - per, per) == 0 &&
+                memcmp(tail, tail - 2 * per, per) == 0 &&
+                memcmp(tail, tail - 3 * per, per) == 0) {
+                return 1;
+            }
+        }
+    }
+
+    /* 2. Constrained tool-name guard: right after `"name": "` (or `"name":"`) before closing `"` */
+    const char *nk = strstr(tc_body, "\"name\"");
+    if (!nk || !tok) return 0;
+    const char *p = nk + 6;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != ':') return 0;
+    p++;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (*p != '"') return 0;
+    const char *name_start = p + 1;
+    /* If closing quote already emitted, tool name is complete */
+    if (strchr(name_start, '"') != NULL) return 0;
+
+    size_t plen = strlen(name_start);
+    if (plen >= 120) return 0;
+
+    /* Mask logits so only tokens continuing a registered tool name (or closing it with `"`) survive */
+    uint8_t allowed[4160];
+    memset(allowed, 0, sizeof(allowed));
+    int n_allowed = 0;
+    char tbuf[256];
+    char cand[384];
+
+    uint32_t limit_v = (real_vocab < 4160u) ? real_vocab : 4160u;
+    for (uint32_t v = 0; v < limit_v; v++) {
+        size_t tlen = klm_decode_token(tok, (int32_t)v, tbuf, sizeof(tbuf));
+        if (tlen == 0 || plen + tlen >= sizeof(cand)) continue;
+        memcpy(cand, name_start, plen);
+        memcpy(cand + plen, tbuf, tlen);
+        cand[plen + tlen] = '\0';
+
+        const char *qpos = strchr(cand, '"');
+        bool ok = false;
+        for (int ti = 0; ti < reg->count; ti++) {
+            const char *tname = reg->tools[ti].name;
+            size_t tnlen = strlen(tname);
+            if (!qpos) {
+                /* Still inside tool name string: cand must be a prefix of tname */
+                if (plen + tlen <= tnlen && memcmp(tname, cand, plen + tlen) == 0) {
+                    ok = true;
+                    break;
+                }
+            } else {
+                /* Closing quote appears inside this token: prefix before `"` must EQUAL tname,
+                 * and anything after `"` must be valid JSON continuation (`,`, ` `, `}`, etc.) */
+                size_t before_q = (size_t)(qpos - cand);
+                if (before_q == tnlen && memcmp(tname, cand, tnlen) == 0) {
+                    const char *after_q = qpos + 1;
+                    bool valid_tail = true;
+                    for (const char *a = after_q; *a; a++) {
+                        if (*a != ',' && *a != ' ' && *a != '}' && *a != '\n' && *a != '"') {
+                            valid_tail = false;
+                            break;
+                        }
+                    }
+                    if (valid_tail) { ok = true; break; }
+                }
+            }
+        }
+        if (ok) {
+            allowed[v] = 1;
+            n_allowed++;
+        }
+    }
+
+    if (n_allowed > 0) {
+        for (uint32_t v = 0; v < limit_v; v++) {
+            if (!allowed[v]) logits[v] = -1e30f;
+        }
+    }
+    return 0;
+}
+
 static void append_json_hint(char *json_buf, size_t cap, const char *hint) {
     size_t len = strlen(json_buf);
     if (len < 2 || json_buf[len - 1] != '}') return;
@@ -878,6 +1008,22 @@ int klm_tools_execute_guarded(const klm_tool_registry_t *reg, const klm_tool_cal
             return -1;
         }
         return klm_eval_big_calculator(expr, result_out, result_cap);
+    }
+
+    if (strcmp(call->name, "web_search") == 0) {
+        char query[512] = {0};
+        char max_r_s[16] = {0};
+        int max_r = 3;
+        if (!klm_json_get_string(call->args_json, "query", query, sizeof(query)) &&
+            !klm_json_get_string(call->args_json, "q", query, sizeof(query))) {
+            snprintf(result_out, result_cap, "{\"results\": [], \"error\": \"missing query argument\"}");
+            return -1;
+        }
+        if (klm_json_get_string(call->args_json, "max_results", max_r_s, sizeof(max_r_s))) {
+            int parsed = atoi(max_r_s);
+            if (parsed >= 1 && parsed <= 3) max_r = parsed;
+        }
+        return klm_web_search(&reg->search_cfg, query, max_r, result_out, result_cap);
     }
 
     if (strcmp(call->name, "run_javascript") == 0) {

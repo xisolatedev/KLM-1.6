@@ -1,137 +1,35 @@
 {
-  "version": "KLM-1.6-V4",
-  "license": "Apache-2.0",
-  "sources": [
-    {
-      "name": "interstellarninja/hermes_reasoning_tool_use",
-      "license": "Apache-2.0",
-      "role": "new_v4"
-    },
-    {
-      "name": "AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified",
-      "license": "Apache-2.0",
-      "role": "new_v4"
-    },
-    {
-      "name": "HuggingFaceTB/smol-smoltalk",
-      "license": "Apache-2.0",
-      "role": "new_v4"
-    },
-    {
-      "name": "nvidia/Llama-Nemotron-Post-Training-Dataset",
-      "license": "CC-BY-4.0",
-      "role": "new_v4"
-    },
-    {
-      "name": "nvidia/OpenCodeReasoning",
-      "license": "CC-BY-4.0",
-      "role": "new_v4"
-    },
-    {
-      "name": "nvidia/SWE-Zero-openhands-trajectories",
-      "license": "CC-BY-4.0",
-      "role": "new_v4"
-    },
-    {
-      "name": "hkust-nlp/CodeIO-PyEdu-Reasoning",
-      "license": "ODC-By",
-      "role": "v3_replay"
-    },
-    {
-      "name": "openai/gsm8k",
-      "license": "MIT",
-      "role": "v3_replay"
-    },
-    {
-      "name": "HuggingFaceTB/smoltalk2",
-      "license": "HuggingFaceTB",
-      "role": "v3_replay"
-    },
-    {
-      "name": "AnishJoshi/nl2bash-custom",
-      "license": "Custom / Open",
-      "role": "v3_replay"
-    },
-    {
-      "name": "HuggingFaceH4/ultrachat_200k",
-      "license": "MIT",
-      "role": "v3_replay"
-    },
-    {
-      "name": "HuggingFaceTB/smoltalk",
-      "license": "HuggingFaceTB",
-      "role": "v3_replay"
-    },
-    {
-      "name": "argilla/ifeval-like-data",
-      "license": "Other",
-      "role": "v3_replay"
-    },
-    {
-      "name": "meta-math/MetaMathQA",
-      "license": "MIT",
-      "role": "v3_replay"
-    },
-    {
-      "name": "NousResearch/hermes-function-calling-v1",
-      "license": "Apache-2.0",
-      "role": "v3_replay"
-    },
-    {
-      "name": "Synthetic Custom-Tool, Parallel, Restraint, QuickJS & Live-Time Traces",
-      "license": "Apache-2.0",
-      "role": "new_v4_and_replay"
-    }
-  ],
+  "version": "KLM-1.6-v5",
+  "license": "Apache-2.0 (Training includes SFT + DPO preference alignment)",
+  "pipeline": "Stage A (SFT + Assistant-Token KL Anchor, 110 steps) -> Stage B (DPO, 1 epoch, 1,092 pairs, beta=0.1) -> Stage C (QAT STE, 32 steps)",
   "stats": {
-    "train_v4_count": 43791,
-    "val_v4_count": 1000,
-    "val_smol_count": 256,
-    "new_v4_count": 20591,
-    "replay_v3_count": 23200,
-    "max_tok": 1280,
-    "elapsed_s": 330.4,
-    "categories": {
-      "replay_codeio_input": 5221,
-      "replay_codeio_output": 4052,
-      "replay_tool_calc": 4010,
-      "hermes_other": 3512,
-      "toolace_reasoning": 2327,
-      "replay_tool_js": 2093,
-      "smoltalk_smol-magpie-ultra-short": 2077,
-      "nemotron_chat": 1732,
-      "hermes_relevance": 1573,
-      "replay_tool_cli": 1209,
-      "replay_chat_replay": 1204,
-      "replay_codeio_tool": 1159,
-      "smoltalk_openhermes-50k": 1102,
-      "smoltalk_smol-contraints": 1045,
-      "replay_reasoning": 999,
-      "replay_tool_custom": 998,
-      "smoltalk_smollm-rewrite-30k": 838,
-      "replay_instruction": 809,
-      "smoltalk_smol-summarize-20k": 708,
-      "smoltalk_self-oss-instruct": 697,
-      "swe_agent": 655,
-      "nemotron_math": 647,
-      "hermes_parallel": 534,
-      "replay_tool_chained": 498,
-      "nemotron_science": 490,
-      "replay_tool_js_recovery": 436,
-      "opencode_reasoning": 402,
-      "v4_custom_parallel": 369,
-      "v4_time_awareness": 343,
-      "v4_clean_js": 312,
-      "v4_clean_js_chain": 294,
-      "v4_custom_restraint": 229,
-      "v4_custom_single": 223,
-      "smoltalk_explore-instruct-rewrite": 213,
-      "replay_fix_js_recovery": 157,
-      "smoltalk_everyday-conversations": 147,
-      "smoltalk_smol-summarize-5k": 122,
-      "replay_fix_chained_calc_js": 120,
-      "replay_fix_greeting_restraint": 118,
-      "replay_fix_comprehension": 117
-    }
+    "train_v5_sft_count": 37245,
+    "val_v5_count": 1000,
+    "val_ground_count": 120,
+    "train_v5_dpo_count": 1092,
+    "sft_by_group": {
+      "replay_v4_tools": 13216,
+      "ground_search": 11688,
+      "replay_codeio": 5161,
+      "replay_smol": 3544,
+      "fix_format_ifeval": 699,
+      "fix_builtin_custom": 698,
+      "fix_gsm_calc": 662,
+      "openfrontier": 610,
+      "fix_algo_js": 603,
+      "fix_calendar_js": 364
+    },
+    "dpo_by_category": {
+      "dpo_algo_js": 240,
+      "dpo_builtin_custom": 220,
+      "dpo_format_ifeval": 200,
+      "dpo_gsm_calc": 160,
+      "dpo_calendar_js": 120,
+      "of10k_dpo_ai_research": 80,
+      "of10k_dpo_ml_math": 62,
+      "of10k_dpo_omniscience_cal": 5,
+      "of10k_dpo_terminal_code": 5
+    },
+    "elapsed_s": 106.7
   }
 }

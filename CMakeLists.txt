@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(klm_v4_engine C)
+project(klm_v5_engine C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -20,7 +20,7 @@ else()
     endif()
 endif()
 
-add_executable(klm_v4
+add_executable(klm_v5
     src/main.c
     src/klm_loader.c
     src/klm_ops.c
@@ -28,20 +28,21 @@ add_executable(klm_v4
     src/klm_tokenizer.c
     src/klm_tools.c
     src/klm_cuda.c
+    src/klm_http.c
 )
 
-target_include_directories(klm_v4 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(klm_v4 PRIVATE quickjs_sandbox)
+target_include_directories(klm_v5 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(klm_v5 PRIVATE quickjs_sandbox)
 
 if(MSVC)
-    target_compile_options(klm_v4 PRIVATE /O2 /arch:AVX2 /DNDEBUG /W4 /WX /D_CRT_SECURE_NO_WARNINGS)
-    target_link_libraries(klm_v4 PRIVATE psapi)
+    target_compile_options(klm_v5 PRIVATE /O2 /arch:AVX2 /DNDEBUG /W4 /WX /D_CRT_SECURE_NO_WARNINGS)
+    target_link_libraries(klm_v5 PRIVATE psapi winhttp)
 else()
-    target_compile_options(klm_v4 PRIVATE -O3 -march=native -DNDEBUG -Wall -Wextra -Werror)
+    target_compile_options(klm_v5 PRIVATE -O3 -march=native -DNDEBUG -Wall -Wextra -Werror)
     if(WIN32)
-        target_compile_definitions(klm_v4 PRIVATE _CRT_SECURE_NO_WARNINGS)
-        target_link_libraries(klm_v4 PRIVATE psapi)
+        target_compile_definitions(klm_v5 PRIVATE _CRT_SECURE_NO_WARNINGS)
+        target_link_libraries(klm_v5 PRIVATE psapi winhttp)
     else()
-        target_link_libraries(klm_v4 PRIVATE m pthread dl)
+        target_link_libraries(klm_v5 PRIVATE m pthread dl curl)
     endif()
 endif()

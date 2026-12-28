@@ -67,8 +67,12 @@ static void print_usage(const char *prog) {
         "  --fixed-time <str>        Inject a fixed 'Current date and time: <str>' into system prompt\n"
         "  --no-time                 Omit live date/time from system prompt (legacy parity mode)\n"
         "  --render-system           Print rendered system turn and exit (chat template parity test)\n"
-        "  --tools <spec>            'none', 'builtin' (big_calculator, run_javascript, run_command, read_file,\n"
-        "                            http_get), '<custom.json>', or 'builtin,<custom.json>'\n"
+        "  --tools <spec>            'none', 'builtin' (big_calculator, run_javascript, web_search, run_command,\n"
+        "                            read_file, http_get), '<custom.json>', or 'builtin,<custom.json>'\n"
+        "  --search-url <url>        Custom SearXNG/JSON search endpoint (or set KLM_SEARCH_URL)\n"
+        "  --offline                 Disable network calls for air-gapped / deterministic testing\n"
+        "  --mock-search <json|file> Deterministic mock JSON response for web_search tests\n"
+        "  --test-search <query>     Direct unit test for native web_search tool\n"
         "  --builtin-tools           Alias for --tools builtin\n"
         "  --auto-approve            Auto-approve shell commands (sandboxed JS/calc always auto-run)\n"
         "  --no-tool-exec            Emit <tool_call> without executing it\n"
@@ -208,7 +212,6 @@ static int run_ppl_file(klm_state_t *st, const char *path) {
 static int generate_turn(klm_state_t *st, const klm_tool_registry_t *reg, klm_sampler_t *sp,
                          int max_new, bool think, bool hide_think, bool ansi_style, bool stream_stdout,
                          char *reply_buf, size_t reply_cap, int32_t *recent, int32_t *recent_len) {
-    (void)reg;
     const klm_model_t *m = st->model;
     size_t rpos = 0;
     if (think) {
@@ -227,6 +230,12 @@ static int generate_turn(klm_state_t *st, const klm_tool_registry_t *reg, klm_sa
     char tbuf[256];
 
     for (int i = 0; i < max_new; i++) {
+        /* Constrained tool-name mask + runaway numeric/repetition detector inside <tool_call> */
+        if (reg && reg->count > 0) {
+            if (klm_tool_decode_guard(reg, &m->tok, reply_buf, st->logits, m->hdr.real_vocab) != 0) {
+                break;
+            }
+        }
         int32_t tok = klm_sample(sp, st->logits, m->hdr.real_vocab, recent, *recent_len);
         if (tok == (int32_t)m->hdr.im_end_id || tok == (int32_t)m->hdr.eos_token_id) {
             break;
@@ -396,7 +405,11 @@ int main(int argc, char **argv) {
     const char *encode_arg   = NULL;
     const char *test_calc    = NULL;
     const char *test_js      = NULL;
+    const char *test_search  = NULL;
+    const char *search_url   = NULL;
+    const char *mock_search  = NULL;
     const char *fixed_time   = NULL;
+    bool        offline_mode = false;
 
     uint32_t max_ctx       = 4096;
     int      max_tokens    = 512;
@@ -460,6 +473,10 @@ int main(int argc, char **argv) {
         else if (strcmp(a, "--encode") == 0 && i + 1 < argc)       encode_arg = argv[++i];
         else if (strcmp(a, "--test-calc") == 0 && i + 1 < argc)    test_calc = argv[++i];
         else if (strcmp(a, "--test-js") == 0 && i + 1 < argc)      test_js = argv[++i];
+        else if (strcmp(a, "--test-search") == 0 && i + 1 < argc)  test_search = argv[++i];
+        else if (strcmp(a, "--search-url") == 0 && i + 1 < argc)   search_url = argv[++i];
+        else if (strcmp(a, "--mock-search") == 0 && i + 1 < argc)  mock_search = argv[++i];
+        else if (strcmp(a, "--offline") == 0)                      offline_mode = true;
         else if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) { print_usage(argv[0]); return 0; }
         else { fprintf(stderr, "Unknown option: %s\n", a); print_usage(argv[0]); return 1; }
     }
@@ -474,6 +491,14 @@ int main(int argc, char **argv) {
     if (test_js) {
         char out[8192];
         klm_eval_javascript(test_js, out, sizeof(out));
+        printf("%s\n", out);
+        return 0;
+    }
+    if (test_search) {
+        klm_search_cfg_t scfg = { .offline = offline_mode, .search_url = search_url,
+                                  .mock_response = mock_search ? mock_search : getenv("KLM_MOCK_SEARCH") };
+        char out[2048];
+        klm_web_search(&scfg, test_search, 3, out, sizeof(out));
         printf("%s\n", out);
         return 0;
     }
@@ -554,6 +579,9 @@ int main(int argc, char **argv) {
     } else {
         klm_tool_registry_t reg;
         klm_tools_init(&reg, auto_approve);
+        reg.search_cfg.offline       = offline_mode;
+        reg.search_cfg.search_url    = search_url;
+        reg.search_cfg.mock_response = mock_search ? mock_search : getenv("KLM_MOCK_SEARCH");
         if (builtin_tools) {
             klm_tools_register_builtins(&reg);
         }
@@ -613,7 +641,7 @@ int main(int argc, char **argv) {
                 snprintf(backend_str, sizeof(backend_str), "CUDA: %s", gi);
             }
             fprintf(stderr,
-                "\x1b[1mKLM-1.6-Chat v4 Pure-C11 Engine\x1b[0m (%s, ctx=%u, threads=%d, tools=%d, model=%.2f MB, RSS=%.2f MB%s%s)\n"
+                "\x1b[1mKLM-1.6-Chat v5 Pure-C11 Engine\x1b[0m (%s, ctx=%u, threads=%d, tools=%d, model=%.2f MB, RSS=%.2f MB%s%s)\n"
                 "Commands: /reset (clear context), /think (toggle reasoning), /quit (exit)\n",
                 backend_str, max_ctx, klm_get_num_threads(), reg.count,
                 (double)model.mmap_size / 1e6, klm_current_rss_mb(),

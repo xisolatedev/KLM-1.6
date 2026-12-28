@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include "klm_http.h"
 
 struct klm_tokenizer_s;
 
@@ -29,6 +30,7 @@ typedef struct {
     klm_tool_def_t   tools[KLM_MAX_TOOLS];
     int              count;
     bool             auto_approve;
+    klm_search_cfg_t search_cfg;
 } klm_tool_registry_t;
 
 typedef struct {
@@ -44,6 +46,11 @@ typedef struct {
     bool     had_prior_js_error;
     bool     stop_retries;
 } klm_turn_guard_t;
+
+/* Constrained <tool_call> tool-name logit mask & runaway sequence detector.
+ * Returns 1 if runaway repetition/numeric spiral detected inside <tool_call> (caller should abort), 0 otherwise. */
+int  klm_tool_decode_guard(const klm_tool_registry_t *reg, const void *tok_ptr,
+                           const char *reply_so_far, float *logits, uint32_t real_vocab);
 
 void klm_turn_guard_reset(klm_turn_guard_t *g);
 

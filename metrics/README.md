@@ -1,4 +1,4 @@
-# KLM-1.6-V4 Structured Metrics & 5-Model Comparison Artifacts
+# KLM-1.6-v5 Structured Metrics & 5-Model Comparison Artifacts
 
 | File | Contents |
 | :--- | :--- |

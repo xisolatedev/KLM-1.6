@@ -17,8 +17,8 @@ for %%F in (quickjs dtoa libregexp libunicode) do (
 )
 "%CC%" -std=c11 -O3 -march=native -DNDEBUG -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS ^
     -Iinclude -Ithird_party\quickjs ^
-    src\main.c src\klm_loader.c src\klm_ops.c src\klm_model.c src\klm_tokenizer.c src\klm_tools.c src\klm_cuda.c ^
+    src\main.c src\klm_loader.c src\klm_ops.c src\klm_model.c src\klm_tokenizer.c src\klm_tools.c src\klm_cuda.c src\klm_http.c ^
     third_party\quickjs\quickjs.o third_party\quickjs\dtoa.o third_party\quickjs\libregexp.o third_party\quickjs\libunicode.o ^
-    -o klm_v4.exe -lpsapi
+    -o klm_v5.exe -lpsapi -lwinhttp
 if errorlevel 1 exit /b 1
-echo Built klm_v4.exe (CPU AVX2 + dynamic -cuda CUDA Graphs) successfully!
+echo Built klm_v5.exe (CPU AVX2 + dynamic -cuda CUDA Graphs) successfully!

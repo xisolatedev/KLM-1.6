@@ -1,70 +1,7 @@
 {
-  "cpu_cool_reference": {
-    "PyTorch Base (F32)": {
-      "file_mb": 396.1,
-      "peak_rss_mb": 1359.66,
-      "decode_tps": 17.72,
-      "prefill_tps": 17.72,
-      "cosine": 1.0
-    },
-    "v4 Q4.gguf (klm_v4)": {
-      "file_mb": 72.42,
-      "peak_rss_mb": 74.95,
-      "prefill_tps": 155.64,
-      "decode_tps": 107.66,
-      "cosine": 0.996763
-    },
-    "v4 Q8_0.gguf (klm_v4)": {
-      "file_mb": 110.77,
-      "peak_rss_mb": 111.41,
-      "prefill_tps": 98.94,
-      "decode_tps": 104.15,
-      "cosine": 0.99994
-    },
-    "v4 BF16.gguf (klm_v4)": {
-      "file_mb": 198.79,
-      "peak_rss_mb": 190.96,
-      "prefill_tps": 82.05,
-      "decode_tps": 89.17,
-      "cosine": 1.0
-    }
-  },
-  "cool_cpu_peak_q4_decode_tps": 161.04,
-  "cpu_vs_cuda_verified": {
-    "Q4": {
-      "cpu_vs_cuda_cosine": 0.99999988,
-      "top1_match": true,
-      "cpu_prefill_tps": 97.56,
-      "cpu_decode_tps": 91.86,
-      "cpu_peak_rss_mb": 72.94,
-      "cuda_prefill_tps": 92.62,
-      "cuda_decode_tps": 85.27,
-      "cuda_peak_rss_mb": 159.17,
-      "cuda_info": "[CUDA] Accelerated on Quadro P3200 (sm_61, 86.9/6144 MB VRAM, CUDA Graphs)"
-    },
-    "Q8_0": {
-      "cpu_vs_cuda_cosine": 1.0,
-      "top1_match": true,
-      "cpu_prefill_tps": 104.45,
-      "cpu_decode_tps": 95.55,
-      "cpu_peak_rss_mb": 109.59,
-      "cuda_prefill_tps": 90.34,
-      "cuda_decode_tps": 87.31,
-      "cuda_peak_rss_mb": 195.7,
-      "cuda_info": "[CUDA] Accelerated on Quadro P3200 (sm_61, 123.5/6144 MB VRAM, CUDA Graphs)"
-    },
-    "BF16": {
-      "cpu_vs_cuda_cosine": 0.99999964,
-      "top1_match": true,
-      "cpu_prefill_tps": 80.97,
-      "cpu_decode_tps": 76.34,
-      "cpu_peak_rss_mb": 188.88,
-      "cuda_prefill_tps": 89.27,
-      "cuda_decode_tps": 81.44,
-      "cuda_peak_rss_mb": 279.62,
-      "cuda_info": "[CUDA] Accelerated on Quadro P3200 (sm_61, 207.4/6144 MB VRAM, CUDA Graphs)"
-    }
-  },
+  "engine": "klm_v5 (Pure-C11 + WinHTTP/libcurl web_search + Constrained Guard + Dynamic -cuda CUDA Graphs)",
+  "efficiency": "Architecture identical to v4 (72.42 MB Q4, ~75 MB CPU RSS, 86.9 MB -cuda VRAM); exact v5 weight benchmarks generated post-training.",
+  "cuda_verified_on_engine": true,
   "cuda_gpu_vram_mb": {
     "Q4": 86.9,
     "Q8_0": 123.5,
