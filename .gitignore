@@ -10,6 +10,7 @@ klm
 klm_v3
 klm_v4
 klm_v5
+klm_v6
 build/
 
 # Large model weights (hosted on Hugging Face)
@@ -24,3 +25,4 @@ __pycache__/
 *.pyc
 .venv/
 .vs/
+*.db

@@ -1,10 +1,8 @@
-# KLM-1.6-v5 Structured Metrics & 5-Model Comparison Artifacts
+﻿# KLM-1.6-V6 Structured Metrics
 
 | File | Contents |
 | :--- | :--- |
-| [`full_comparison_matrix.json`](./full_comparison_matrix.json) | Complete 5-model eval matrix (`Base` vs `Instruct` vs `v3` vs `v4` vs `v5`) with winners |
-| [`metrics_summary.csv`](./metrics_summary.csv) | Flat 5-model CSV summary with winning model column |
-| [`eval_results.json`](./eval_results.json) | Detailed per-benchmark scores & baselines |
-| [`hardware_benchmarks.json`](./hardware_benchmarks.json) | Disk size, Peak RSS, CPU AVX2 & `-cuda` GPU throughput, VRAM, cosine parity |
-| [`dataset_composition.json`](./dataset_composition.json) | Exact training/validation sample counts, categories & licenses |
-| [`gate_verification.json`](./gate_verification.json) | Automated verification gate report & prompt traces |
+| [`eval_results.json`](./eval_results.json) | Complete v6.0 benchmark results (`benchmark_results_v6.json`) |
+| [`gate_verification.json`](./gate_verification.json) | Full 20-gate automated verification report (`eval_report_v6.json`) |
+| [`hardware_benchmarks.json`](./hardware_benchmarks.json) | Disk size, Peak RSS (`ctx=4096` and `ctx=65536` `Q8_0` KV), CPU throughput, cosine parity |
+| [`metrics_summary.csv`](./metrics_summary.csv) | Flat comparison CSV (`Base` vs `V4` vs `V5` vs `V6`) |

@@ -16,7 +16,7 @@
   "gdn_norm_eps": 1e-05,
   "hidden_size": 512,
   "intermediate_size": 1408,
-  "max_position_embeddings": 32768,
+  "max_position_embeddings": 65536,
   "model_type": "klm",
   "n_bigrams": 125000,
   "n_trigrams": 38000,
@@ -30,6 +30,14 @@
   "tie_word_embeddings": true,
   "transformers_version": "5.20.2",
   "vocab_size": 4160,
-  "yarn_factor": 16.0,
-  "yarn_original_max_position_embeddings": 2048
+  "yarn_factor": 32.0,
+  "yarn_original_max_position_embeddings": 2048,
+  "moe_experts": 4,
+  "moe_top_k": 2,
+  "moe_shared_expert": 0,
+  "moe_expert_ff": 1408,
+  "moe_router_type": "mlp_sigmoid",
+  "moe_router_hidden": 64,
+  "moe_router_ema": 0.12,
+  "moe_top2_conf_tau": 0.65
 }

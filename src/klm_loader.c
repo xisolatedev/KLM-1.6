@@ -255,6 +255,35 @@ static int bind_tensor(klm_model_t *m, const klm_tensor_desc_t *d, const uint8_t
         if (strcmp(sub, "ffn.gate.weight") == 0)        { b->ffn_gate = tv; return 0; }
         if (strcmp(sub, "ffn.up.weight") == 0)          { b->ffn_up = tv; return 0; }
         if (strcmp(sub, "ffn.down.weight") == 0)        { b->ffn_down = tv; return 0; }
+        if (strcmp(sub, "ffn_router.weight") == 0 || strcmp(sub, "ffn.router.weight") == 0) {
+            b->ffn_router = tv;
+            return 0;
+        }
+        if (strcmp(sub, "ffn.router_w1.weight") == 0) { b->ffn_router_w1 = tv; return 0; }
+        if (strcmp(sub, "ffn.router_w2.weight") == 0) { b->ffn_router_w2 = tv; return 0; }
+        if (strcmp(sub, "ffn.router_bias") == 0 || strcmp(sub, "ffn.router_bias.weight") == 0) {
+            b->ffn_router_bias = tv;
+            return 0;
+        }
+        /* Generic N-expert binding: ffn_e{k}_{gate,up,down}.weight or ffn.experts.{k}.{gate,up,down}.weight */
+        if (b->num_experts >= 2) {
+            unsigned long eidx = 0;
+            const char *kind = NULL;
+            if (strncmp(sub, "ffn_e", 5) == 0) {
+                char *ep = NULL;
+                eidx = strtoul(sub + 5, &ep, 10);
+                if (ep && *ep == '_') kind = ep + 1;
+            } else if (strncmp(sub, "ffn.experts.", 12) == 0) {
+                char *ep = NULL;
+                eidx = strtoul(sub + 12, &ep, 10);
+                if (ep && *ep == '.') kind = ep + 1;
+            }
+            if (kind && eidx < b->num_experts) {
+                if      (strcmp(kind, "gate.weight") == 0 || strcmp(kind, "gate_proj.weight") == 0) { b->ffn_e_gate[eidx] = tv; return 0; }
+                else if (strcmp(kind, "up.weight")   == 0 || strcmp(kind, "up_proj.weight")   == 0) { b->ffn_e_up[eidx]   = tv; return 0; }
+                else if (strcmp(kind, "down.weight") == 0 || strcmp(kind, "down_proj.weight") == 0) { b->ffn_e_down[eidx] = tv; return 0; }
+            }
+        }
         if (strcmp(sub, "mixer.q_proj.weight") == 0)    { b->q_proj = tv; return 0; }
         if (strcmp(sub, "mixer.k_proj.weight") == 0)    { b->k_proj = tv; return 0; }
         if (strcmp(sub, "mixer.v_proj.weight") == 0)    { b->v_proj = tv; return 0; }
@@ -451,6 +480,11 @@ static int load_gguf_v3(klm_model_t *m, const uint8_t *bytes, size_t size) {
             else if (strcmp(key, "klm.ngram.n_trigrams") == 0)              m->hdr.n_trigrams = u;
             else if (strcmp(key, "klm.ngram.dim") == 0)                     m->hdr.ngram_dim = u;
             else if (strcmp(key, "klm.real_vocab") == 0)                    m->hdr.real_vocab = u;
+            else if (strcmp(key, "klm.moe_experts") == 0)                   m->hdr.moe_experts = u;
+            else if (strcmp(key, "klm.moe_top_k") == 0)                     m->hdr.moe_top_k = u;
+            else if (strcmp(key, "klm.moe_shared_expert") == 0)             m->hdr.moe_shared_expert = u;
+            else if (strcmp(key, "klm.moe_expert_ff") == 0)                 m->hdr.moe_expert_ff = u;
+            else if (strcmp(key, "klm.moe_router_hidden") == 0)             m->hdr.moe_router_hidden = u;
             else if (strcmp(key, "tokenizer.ggml.bos_token_id") == 0)       m->hdr.bos_token_id = u;
             else if (strcmp(key, "tokenizer.ggml.padding_token_id") == 0)   m->hdr.pad_token_id = u;
         } else if (vtype == 10) { /* uint64 */
@@ -464,6 +498,8 @@ static int load_gguf_v3(klm_model_t *m, const uint8_t *bytes, size_t size) {
             else if (strcmp(key, "klm.rope.scaling.factor") == 0)              m->hdr.yarn_factor = f;
             else if (strcmp(key, "klm.gdn.norm_eps") == 0)                     m->hdr.gdn_norm_eps = f;
             else if (strcmp(key, "klm.gdn.decay_floor") == 0)                  m->hdr.decay_floor = f;
+            else if (strcmp(key, "klm.moe_router_ema") == 0)                   m->hdr.moe_router_ema = f;
+            else if (strcmp(key, "klm.moe_top2_conf_tau") == 0)                m->hdr.moe_top2_conf_tau = f;
         } else if (vtype == 7) { /* bool */
             if (strcmp(key, "klm.tie_word_embeddings") == 0) m->hdr.tie_word_embeddings = bytes[vpos] ? 1u : 0u;
         } else if (vtype == 8) { /* string */
@@ -474,6 +510,9 @@ static int load_gguf_v3(klm_model_t *m, const uint8_t *bytes, size_t size) {
                     fprintf(stderr, "[klm_loader] GGUF architecture is not 'klm'\n");
                     return -2;
                 }
+            } else if (strcmp(key, "klm.moe_router_type") == 0) {
+                if (slen == 11 && memcmp(sptr, "mlp_sigmoid", 11) == 0) m->hdr.moe_router_type = 1u;
+                else m->hdr.moe_router_type = 0u;
             } else if (strcmp(key, "tokenizer.chat_template") == 0) {
                 m->chat_template     = sptr;
                 m->chat_template_len = (size_t)slen;
@@ -511,9 +550,19 @@ static int load_gguf_v3(klm_model_t *m, const uint8_t *bytes, size_t size) {
     if (!m->blocks || !m->attn_layer_id || !m->gdn_layer_id) return -6;
 
     uint32_t na = 0, ng = 0;
+    uint32_t n_exp = m->hdr.moe_experts;
+    if (n_exp >= 2 && m->hdr.moe_top_k == 0) m->hdr.moe_top_k = 1;
+    if (n_exp >= 2 && m->hdr.moe_expert_ff == 0) m->hdr.moe_expert_ff = m->hdr.intermediate_size;
     for (uint32_t i = 0; i < L; i++) {
         bool is_attn = ((m->hdr.layer_type_mask >> i) & 1ULL) != 0;
         m->blocks[i].is_attention = is_attn;
+        if (n_exp >= 2) {
+            m->blocks[i].num_experts = n_exp;
+            m->blocks[i].ffn_e_gate  = (klm_tensor_t *)calloc(n_exp, sizeof(klm_tensor_t));
+            m->blocks[i].ffn_e_up    = (klm_tensor_t *)calloc(n_exp, sizeof(klm_tensor_t));
+            m->blocks[i].ffn_e_down  = (klm_tensor_t *)calloc(n_exp, sizeof(klm_tensor_t));
+            if (!m->blocks[i].ffn_e_gate || !m->blocks[i].ffn_e_up || !m->blocks[i].ffn_e_down) return -6;
+        }
         if (is_attn) { m->attn_layer_id[i] = (int32_t)(na++); m->gdn_layer_id[i] = -1; }
         else         { m->attn_layer_id[i] = -1; m->gdn_layer_id[i] = (int32_t)(ng++); }
     }
@@ -758,6 +807,13 @@ int klm_model_load(klm_model_t *m, const char *path, bool verify_checksum) {
 void klm_model_free(klm_model_t *m) {
     if (!m) return;
     klm_tokenizer_free(&m->tok);
+    if (m->blocks) {
+        for (uint32_t i = 0; i < m->hdr.num_layers; i++) {
+            free(m->blocks[i].ffn_e_gate);
+            free(m->blocks[i].ffn_e_up);
+            free(m->blocks[i].ffn_e_down);
+        }
+    }
     free(m->blocks);
     free(m->attn_layer_id);
     free(m->gdn_layer_id);

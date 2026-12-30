@@ -522,6 +522,9 @@ typedef struct {
     atomic_int           done_count;
     atomic_int           sleeping;
     matvec_job_t         job;
+    klm_pfor_fn          pfor_fn;
+    void                *pfor_ctx;
+    uint32_t             pfor_count;
 #ifdef _WIN32
     CRITICAL_SECTION   mu;
     CONDITION_VARIABLE cv_start;
@@ -597,12 +600,20 @@ static void *pool_worker(void *arg) {
         if (atomic_load_explicit(&g_pool.shutdown, memory_order_acquire)) break;
 
         my_gen = cur_gen;
-        matvec_job_t job = g_pool.job;
         int nt = g_pool.n_threads;
-
-        uint32_t r0 = (uint32_t)(((uint64_t)job.rows * (uint64_t)tid) / (uint64_t)nt);
-        uint32_t r1 = (uint32_t)(((uint64_t)job.rows * (uint64_t)(tid + 1)) / (uint64_t)nt);
-        if (r0 < r1) matvec_slice(&job, r0, r1);
+        if (g_pool.pfor_fn) {
+            klm_pfor_fn pfn = g_pool.pfor_fn;
+            void *pctx = g_pool.pfor_ctx;
+            uint32_t pcnt = g_pool.pfor_count;
+            uint32_t i0 = (uint32_t)(((uint64_t)pcnt * (uint64_t)tid) / (uint64_t)nt);
+            uint32_t i1 = (uint32_t)(((uint64_t)pcnt * (uint64_t)(tid + 1)) / (uint64_t)nt);
+            if (i0 < i1) pfn(i0, i1, pctx);
+        } else {
+            matvec_job_t job = g_pool.job;
+            uint32_t r0 = (uint32_t)(((uint64_t)job.rows * (uint64_t)tid) / (uint64_t)nt);
+            uint32_t r1 = (uint32_t)(((uint64_t)job.rows * (uint64_t)(tid + 1)) / (uint64_t)nt);
+            if (r0 < r1) matvec_slice(&job, r0, r1);
+        }
 
         atomic_fetch_add_explicit(&g_pool.done_count, 1, memory_order_release);
     }
@@ -677,6 +688,40 @@ int klm_get_num_threads(void) {
     return g_pool.n_threads;
 }
 
+void klm_parallel_for(uint32_t count, klm_pfor_fn fn, void *ctx) {
+    if (!fn || count == 0) return;
+    pool_ensure_init();
+    if (!g_pool.initialized || count < 2) {
+        fn(0, count, ctx);
+        return;
+    }
+    g_pool.pfor_fn    = fn;
+    g_pool.pfor_ctx   = ctx;
+    g_pool.pfor_count = count;
+    atomic_store_explicit(&g_pool.done_count, 0, memory_order_relaxed);
+    atomic_fetch_add_explicit(&g_pool.generation, 1, memory_order_seq_cst);
+
+    if (atomic_load_explicit(&g_pool.sleeping, memory_order_seq_cst) > 0) {
+#ifdef _WIN32
+        EnterCriticalSection(&g_pool.mu);
+        WakeAllConditionVariable(&g_pool.cv_start);
+        LeaveCriticalSection(&g_pool.mu);
+#else
+        pthread_mutex_lock(&g_pool.mu);
+        pthread_cond_broadcast(&g_pool.cv_start);
+        pthread_mutex_unlock(&g_pool.mu);
+#endif
+    }
+
+    uint32_t i1 = (uint32_t)((uint64_t)count / (uint64_t)g_pool.n_threads);
+    if (i1 > 0) fn(0, i1, ctx);
+
+    while (atomic_load_explicit(&g_pool.done_count, memory_order_acquire) < g_pool.n_workers) {
+        cpu_relax();
+    }
+    g_pool.pfor_fn = NULL;
+}
+
 void klm_matvec(float *y, const klm_tensor_t *W, const float *x) {
     uint32_t rows = W->shape[0];
     uint32_t cols = W->shape[1];
@@ -688,7 +733,8 @@ void klm_matvec(float *y, const klm_tensor_t *W, const float *x) {
         return;
     }
 
-    g_pool.job = job;
+    g_pool.pfor_fn = NULL;
+    g_pool.job     = job;
     atomic_store_explicit(&g_pool.done_count, 0, memory_order_relaxed);
     atomic_fetch_add_explicit(&g_pool.generation, 1, memory_order_seq_cst);
 

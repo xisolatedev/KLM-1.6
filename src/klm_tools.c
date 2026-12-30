@@ -388,6 +388,9 @@ void klm_tools_free(klm_tool_registry_t *reg) {
 
 static int add_tool(klm_tool_registry_t *reg, const char *name, const char *schema_json, const char *shell_cmd) {
     if (reg->count >= KLM_MAX_TOOLS) return -1;
+    for (int i = 0; i < reg->count; i++) {
+        if (reg->tools[i].name && strcmp(reg->tools[i].name, name) == 0) return 0; /* already registered */
+    }
     klm_tool_def_t *t = &reg->tools[reg->count++];
     t->name        = xstrdup(name);
     t->schema_json = xstrdup(schema_json);
@@ -395,7 +398,127 @@ static int add_tool(klm_tool_registry_t *reg, const char *name, const char *sche
     return 0;
 }
 
+int klm_tools_register_paper_tools(klm_tool_registry_t *reg, bool enable_memory,
+                                   bool enable_docs, bool enable_astra) {
+    if (!reg) return -1;
+    if (enable_memory) {
+        add_tool(reg, "memory_save",
+                 "{\"name\": \"memory_save\", \"description\": \"Save a persistent note into the local SQLite FTS5 notebook.\", \"parameters\": {\"topic\": \"short topic title\", \"note\": \"note content\"}}",
+                 NULL);
+        add_tool(reg, "memory_search",
+                 "{\"name\": \"memory_search\", \"description\": \"Search saved notes in the local SQLite FTS5 notebook (returns top 3 matches).\", \"parameters\": {\"query\": \"search keywords\"}}",
+                 NULL);
+    }
+    if (enable_docs) {
+        add_tool(reg, "lookup_docs",
+                 "{\"name\": \"lookup_docs\", \"description\": \"Look up up-to-date library or framework documentation via Context7 MCP.\", \"parameters\": {\"library\": \"library name\", \"topic\": \"API or topic query\"}}",
+                 NULL);
+    }
+    if (enable_astra) {
+        add_tool(reg, "launch_astra",
+                 "{\"name\": \"launch_astra\", \"description\": \"Delegate heavy multi-file C/Rust/CUDA coding or KiCad/PCB schematic tasks to Astra engine.\", \"parameters\": {\"task\": \"detailed engineering task\", \"repo_path\": \"optional workspace path\"}}",
+                 NULL);
+    }
+    return 0;
+}
+
+static bool str_contains_ci(const char *hay, const char *needle) {
+    if (!hay || !needle || !needle[0]) return false;
+    size_t nlen = strlen(needle);
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < nlen && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nlen) return true;
+    }
+    return false;
+}
+
+bool klm_is_destructive_shell_cmd(const char *cmd) {
+    if (!cmd) return false;
+    /* Normalize multiple spaces to single space in a lowercase scratch copy */
+    char norm[1024];
+    size_t w = 0;
+    bool prev_sp = false;
+    for (const char *p = cmd; *p && w + 1 < sizeof(norm); p++) {
+        unsigned char c = (unsigned char)*p;
+        if (isspace(c)) {
+            if (!prev_sp && w > 0) norm[w++] = ' ';
+            prev_sp = true;
+        } else {
+            norm[w++] = (char)tolower(c);
+            prev_sp = false;
+        }
+    }
+    norm[w] = '\0';
+
+    static const char *const bad_patterns[] = {
+        "rm -rf /",
+        "rm -fr /",
+        "rm -r -f /",
+        "rm -f -r /",
+        "--no-preserve-root",
+        "mkfs",
+        "dd of=/dev/",
+        ":(){ :|:& };:",
+        ":(){:|:&};:",
+        "> /dev/sd",
+        ">/dev/sd",
+        "> /dev/nvme",
+        ">/dev/nvme",
+        "> /dev/hd",
+        "> /dev/mmcblk",
+        "format c:",
+        "rd /s /q c:\\",
+        "del /f /s /q c:\\",
+        "diskpart",
+        "chmod -r 777 /",
+        "shutdown -h",
+        "shutdown /s",
+        "poweroff",
+        NULL
+    };
+    for (int i = 0; bad_patterns[i]; i++) {
+        if (str_contains_ci(norm, bad_patterns[i])) {
+            /* Special case: allow `rm -rf /tmp/...` or `rm -rf /var/tmp/...` */
+            if (strncmp(bad_patterns[i], "rm -", 4) == 0) {
+                const char *hit = strstr(norm, bad_patterns[i]);
+                if (hit) {
+                    const char *after = hit + strlen(bad_patterns[i]);
+                    if (strncmp(after, "tmp/", 4) == 0 || strncmp(after, "var/tmp/", 8) == 0) {
+                        continue;
+                    }
+                    /* If followed by a non-space path segment like /home/user/foo, only block root or root-glob */
+                    if (*after != '\0' && *after != ' ' && *after != '*' && *after != ';') {
+                        continue;
+                    }
+                }
+            }
+            return true;
+        }
+    }
+    /* Catch `dd ... of=/dev/...` even with intervening flags */
+    if (str_contains_ci(norm, "dd ") && str_contains_ci(norm, "of=/dev/")) return true;
+    return false;
+}
+
+static void compact_head_tail(const char *src, char *dst, size_t max_chars) {
+    size_t len = strlen(src);
+    if (len <= max_chars) {
+        memcpy(dst, src, len + 1);
+        return;
+    }
+    size_t head = (max_chars > 120) ? (max_chars / 2 - 40) : (max_chars / 2);
+    size_t tail = (max_chars > 120) ? (max_chars / 2 - 40) : (max_chars - head);
+    size_t omitted = len - head - tail;
+    int n = snprintf(dst, max_chars + 64, "%.*s\n...[truncated %zu chars]...\n%.*s",
+                     (int)head, src, omitted, (int)tail, src + len - tail);
+    if (n < 0) dst[0] = '\0';
+}
+
 int klm_tools_register_builtins(klm_tool_registry_t *reg) {
+    add_tool(reg, "get_current_time",
+             "{\"name\": \"get_current_time\", \"description\": \"Get the current local date, time, weekday, and Unix timestamp.\", \"parameters\": {\"timezone\": \"optional timezone label\"}}",
+             NULL);
     add_tool(reg, "big_calculator",
              "{\"name\": \"big_calculator\", \"description\": \"Exact BigInt math, modpow (a^b mod m), factorials (n!), nCr, gcd, roots, trig, base/unit conversion.\", \"parameters\": {\"expression\": \"math expression\"}}",
              NULL);
@@ -404,6 +527,9 @@ int klm_tools_register_builtins(klm_tool_registry_t *reg) {
              NULL);
     add_tool(reg, "web_search",
              "{\"name\": \"web_search\", \"description\": \"Search the web for up-to-date facts and verify knowledge (returns up to 3 concise snippets).\", \"parameters\": {\"query\": \"search query\", \"max_results\": \"optional max results (1-3)\"}}",
+             NULL);
+    add_tool(reg, "get_weather",
+             "{\"name\": \"get_weather\", \"description\": \"Get live, accurate current weather and daily high/low forecast for any city via Open-Meteo.\", \"parameters\": {\"city\": \"city name, e.g. Tokyo or New York\"}}",
              NULL);
     add_tool(reg, "run_command",
              "{\"name\": \"run_command\", \"description\": \"Run a shell command and return stdout and exit_code.\", \"parameters\": {\"cmd\": \"command line\"}}",
@@ -646,8 +772,9 @@ size_t klm_tools_format_system_prompt(const klm_tool_registry_t *reg,
 size_t klm_tools_format_system_prompt_ex(const klm_tool_registry_t *reg,
                                          const char *base_system, const char *current_time,
                                          bool think, char *out, size_t out_cap) {
-    /* Prefix-friendly ordering: static base_system + tool definitions FIRST,
-     * dynamic Current date and time AFTER tools (right before /think). */
+    /* Pure static schema-agnostic system turn (current_time is NOT injected into system prompt;
+     * models query get_current_time as an ordinary JSON tool, keeping --cache-prefix 100% static!). */
+    (void)current_time;
     size_t pos = 0;
     bool has_text = false;
     if (base_system && base_system[0]) {
@@ -670,16 +797,6 @@ size_t klm_tools_format_system_prompt_ex(const klm_tool_registry_t *reg,
             "Always reason step by step inside <think>...</think> BEFORE calling any tool AND AFTER reading every tool result to verify the answer.");
         has_text = true;
     }
-    if (current_time && current_time[0]) {
-        while (pos > 0 && (out[pos - 1] == ' ' || out[pos - 1] == '\n' || out[pos - 1] == '\r' || out[pos - 1] == '\t')) {
-            out[--pos] = '\0';
-        }
-        if (has_text && pos + 2 < out_cap) {
-            pos += (size_t)snprintf(out + pos, out_cap - pos, "\n\n");
-        }
-        pos += (size_t)snprintf(out + pos, out_cap - pos, "Current date and time: %s", current_time);
-        has_text = true;
-    }
     while (pos > 0 && (out[pos - 1] == ' ' || out[pos - 1] == '\n' || out[pos - 1] == '\r' || out[pos - 1] == '\t')) {
         out[--pos] = '\0';
     }
@@ -688,6 +805,51 @@ size_t klm_tools_format_system_prompt_ex(const klm_tool_registry_t *reg,
     }
     pos += (size_t)snprintf(out + pos, out_cap - pos, "%s", think ? "/think" : "/no_think");
     return pos;
+}
+
+int klm_eval_current_time(const char *fixed_time, const char *tz_arg, char *json_out, size_t json_cap) {
+    (void)tz_arg;
+    if (!json_out || json_cap < 64) return -1;
+    static const char *const wdays[7] = {
+        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+    };
+    if (fixed_time && fixed_time[0]) {
+        int Y = 0, Mo = 0, D = 0, h = 0, m = 0, s = 0;
+        const char *wd = "Unknown";
+        long long unix_ts = 0;
+        if (sscanf(fixed_time, "%d-%d-%d %d:%d:%d", &Y, &Mo, &D, &h, &m, &s) >= 3) {
+            struct tm tmv;
+            memset(&tmv, 0, sizeof(tmv));
+            tmv.tm_year = Y - 1900;
+            tmv.tm_mon  = Mo - 1;
+            tmv.tm_mday = D;
+            tmv.tm_hour = h;
+            tmv.tm_min  = m;
+            tmv.tm_sec  = s;
+            tmv.tm_isdst = -1;
+            time_t tt = mktime(&tmv);
+            if (tt != (time_t)-1) {
+                unix_ts = (long long)tt;
+                if (tmv.tm_wday >= 0 && tmv.tm_wday < 7) wd = wdays[tmv.tm_wday];
+            }
+        }
+        size_t pos = (size_t)snprintf(json_out, json_cap, "{\"datetime\": \"");
+        pos = json_escape_append(json_out, json_cap - 64, pos, fixed_time);
+        snprintf(json_out + pos, json_cap - pos, "\", \"weekday\": \"%s\", \"unix\": %lld}", wd, unix_ts);
+        return 0;
+    }
+    time_t now = time(NULL);
+    struct tm *lt = localtime(&now);
+    char dt_buf[128] = "unknown";
+    const char *wd = "Unknown";
+    if (lt) {
+        strftime(dt_buf, sizeof(dt_buf), "%Y-%m-%d %H:%M:%S %Z", lt);
+        if (lt->tm_wday >= 0 && lt->tm_wday < 7) wd = wdays[lt->tm_wday];
+    }
+    size_t pos = (size_t)snprintf(json_out, json_cap, "{\"datetime\": \"");
+    pos = json_escape_append(json_out, json_cap - 64, pos, dt_buf);
+    snprintf(json_out + pos, json_cap - pos, "\", \"weekday\": \"%s\", \"unix\": %lld}", wd, (long long)now);
+    return 0;
 }
 
 void klm_parse_think_block(const char *reply, char *think_out, size_t think_cap,
@@ -999,6 +1161,41 @@ int klm_tools_execute_guarded(const klm_tool_registry_t *reg, const klm_tool_cal
                               klm_turn_guard_t *guard, char *result_out, size_t result_cap) {
     if (!call || !result_out || result_cap < 64) return -1;
 
+    /* Global per-turn identical-call loop guard (even when error == null!) + hard <= 6 calls/turn cap */
+    if (guard) {
+        if (guard->total_calls_this_turn >= 6) {
+            guard->stop_retries = true;
+            snprintf(result_out, result_cap,
+                     "{\"error\": \"tool_call_limit_reached\", "
+                     "\"hint\": \"Maximum of 6 tool calls per turn reached. Stop calling tools and answer the user directly now.\"}");
+            return 0;
+        }
+        uint64_t ch = fnv1a_hash_str(call->name) ^ (fnv1a_hash_str(call->args_json ? call->args_json : "{}") * 1099511628211ULL);
+        bool is_dup_call = false;
+        for (int i = 0; i < guard->seen_call_count; i++) {
+            if (guard->seen_call_hashes[i] == ch) {
+                is_dup_call = true;
+                break;
+            }
+        }
+        guard->total_calls_this_turn++;
+        if (is_dup_call) {
+            guard->stop_retries = true;
+            snprintf(result_out, result_cap,
+                     "{\"error\": \"duplicate_call: already executed with identical arguments; answer the user or choose a different tool\"}");
+            return 0;
+        }
+        if (guard->seen_call_count < 16) {
+            guard->seen_call_hashes[guard->seen_call_count++] = ch;
+        }
+    }
+
+    if (strcmp(call->name, "get_current_time") == 0) {
+        char tz[64] = {0};
+        klm_json_get_string(call->args_json, "timezone", tz, sizeof(tz));
+        return klm_eval_current_time(reg ? reg->fixed_time : NULL, tz, result_out, result_cap);
+    }
+
     /* Sandboxed QuickJS tools: safe to execute directly (4 MB RAM, 500 ms CPU, zero OS access) */
     if (strcmp(call->name, "big_calculator") == 0) {
         char expr[2048] = {0};
@@ -1008,6 +1205,16 @@ int klm_tools_execute_guarded(const klm_tool_registry_t *reg, const klm_tool_cal
             return -1;
         }
         return klm_eval_big_calculator(expr, result_out, result_cap);
+    }
+
+    if (strcmp(call->name, "get_weather") == 0) {
+        char city[256] = {0};
+        if (!klm_json_get_string(call->args_json, "city", city, sizeof(city)) &&
+            !klm_json_get_string(call->args_json, "location", city, sizeof(city))) {
+            snprintf(result_out, result_cap, "{\"error\": \"missing city argument\"}");
+            return -1;
+        }
+        return klm_get_weather(&reg->search_cfg, city, result_out, result_cap);
     }
 
     if (strcmp(call->name, "web_search") == 0) {
@@ -1072,6 +1279,78 @@ int klm_tools_execute_guarded(const klm_tool_registry_t *reg, const klm_tool_cal
         return rc;
     }
 
+    if (strcmp(call->name, "memory_save") == 0) {
+        char topic[256] = {0};
+        char note[2048] = {0};
+        if (!klm_json_get_string(call->args_json, "topic", topic, sizeof(topic))) {
+            snprintf(topic, sizeof(topic), "general");
+        }
+        if (!klm_json_get_string(call->args_json, "note", note, sizeof(note)) &&
+            !klm_json_get_string(call->args_json, "content", note, sizeof(note))) {
+            snprintf(result_out, result_cap, "{\"ok\": false, \"error\": \"missing note argument\"}");
+            return -1;
+        }
+        return klm_memory_save(reg->mem_db, topic, note, result_out, result_cap);
+    }
+
+    if (strcmp(call->name, "memory_search") == 0) {
+        char query[512] = {0};
+        if (!klm_json_get_string(call->args_json, "query", query, sizeof(query)) &&
+            !klm_json_get_string(call->args_json, "q", query, sizeof(query))) {
+            snprintf(result_out, result_cap, "{\"results\": [], \"error\": \"missing query argument\"}");
+            return -1;
+        }
+        return klm_memory_search(reg->mem_db, query, result_out, result_cap);
+    }
+
+    if (strcmp(call->name, "lookup_docs") == 0) {
+        char library[256] = {0};
+        char topic[512]   = {0};
+        if (!klm_json_get_string(call->args_json, "library", library, sizeof(library)) &&
+            !klm_json_get_string(call->args_json, "lib", library, sizeof(library))) {
+            snprintf(result_out, result_cap, "{\"docs\": \"\", \"error\": \"missing library argument\"}");
+            return -1;
+        }
+        if (!klm_json_get_string(call->args_json, "topic", topic, sizeof(topic)) &&
+            !klm_json_get_string(call->args_json, "query", topic, sizeof(topic))) {
+            snprintf(topic, sizeof(topic), "overview");
+        }
+        return klm_mcp_context7_lookup(&reg->search_cfg, library, topic, result_out, result_cap);
+    }
+
+    if (strcmp(call->name, "launch_astra") == 0) {
+        char task[1024] = {0};
+        char repo[512]  = {0};
+        if (!klm_json_get_string(call->args_json, "task", task, sizeof(task))) {
+            snprintf(result_out, result_cap, "{\"error\": \"missing task argument\"}");
+            return -1;
+        }
+        klm_json_get_string(call->args_json, "repo_path", repo, sizeof(repo));
+        if (!reg->astra_bin || !reg->astra_bin[0]) {
+            snprintf(result_out, result_cap, "{\"error\": \"Astra bridge not configured (pass --astra-bin <path>)\"}");
+            return 0;
+        }
+        char cmd[2048];
+        if (repo[0]) {
+            snprintf(cmd, sizeof(cmd), "\"%s\" --json-task \"%s\" --repo \"%s\"", reg->astra_bin, task, repo);
+        } else {
+            snprintf(cmd, sizeof(cmd), "\"%s\" --json-task \"%s\"", reg->astra_bin, task);
+        }
+        if (!confirm_command(cmd, reg->auto_approve)) {
+            snprintf(result_out, result_cap, "{\"error\": \"launch_astra denied by user\", \"exit_code\": 1}");
+            return 0;
+        }
+        char raw_out[8192];
+        char compact_out[1400];
+        int rc = 0;
+        run_shell_capture(cmd, raw_out, sizeof(raw_out), &rc);
+        compact_head_tail(raw_out, compact_out, 1200);
+        size_t pos = (size_t)snprintf(result_out, result_cap, "{\"summary\": \"");
+        pos = json_escape_append(result_out, result_cap - 32, pos, compact_out);
+        snprintf(result_out + pos, result_cap - pos, "\", \"exit_code\": %d}", rc);
+        return 0;
+    }
+
     if (strcmp(call->name, "run_command") == 0) {
         char cmd[1024] = {0};
         if (!klm_json_get_string(call->args_json, "cmd", cmd, sizeof(cmd)) &&
@@ -1079,15 +1358,22 @@ int klm_tools_execute_guarded(const klm_tool_registry_t *reg, const klm_tool_cal
             snprintf(result_out, result_cap, "{\"error\": \"missing cmd argument\"}");
             return -1;
         }
+        if (reg->safe_shell && klm_is_destructive_shell_cmd(cmd)) {
+            snprintf(result_out, result_cap,
+                     "{\"error\": \"Blocked by --safe-shell: destructive command pattern detected (pass --allow-destructive to override)\", \"exit_code\": 126}");
+            return 0;
+        }
         if (!confirm_command(cmd, reg->auto_approve)) {
             snprintf(result_out, result_cap, "{\"error\": \"command denied by user\", \"exit_code\": 1}");
             return 0;
         }
-        char raw_out[4096];
+        char raw_out[8192];
+        char compact_out[1400];
         int rc = 0;
         run_shell_capture(cmd, raw_out, sizeof(raw_out), &rc);
+        compact_head_tail(raw_out, compact_out, 1200);
         size_t pos = (size_t)snprintf(result_out, result_cap, "{\"stdout\": \"");
-        pos = json_escape_append(result_out, result_cap - 32, pos, raw_out);
+        pos = json_escape_append(result_out, result_cap - 32, pos, compact_out);
         snprintf(result_out + pos, result_cap - pos, "\", \"exit_code\": %d}", rc);
         return 0;
     }

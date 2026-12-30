@@ -1,10 +1,36 @@
-{
-  "engine": "klm_v5 (Pure-C11 + WinHTTP/libcurl web_search + Constrained Guard + Dynamic -cuda CUDA Graphs)",
-  "efficiency": "Architecture identical to v4 (72.42 MB Q4, ~75 MB CPU RSS, 86.9 MB -cuda VRAM); exact v5 weight benchmarks generated post-training.",
-  "cuda_verified_on_engine": true,
-  "cuda_gpu_vram_mb": {
-    "Q4": 86.9,
-    "Q8_0": 123.5,
-    "BF16": 207.4
-  }
+﻿{
+  "model": "KLM-1.6-V6 (v6.0 64K 4-Expert MoE)",
+  "reference_cpu": "Intel i7-8850H (6 threads, AVX2+F16C)",
+  "variants": [
+    {
+      "file": "klm-1.6-v6-Q4.gguf",
+      "file_mb": 166.99,
+      "peak_rss_ctx4096_mb": 145.10,
+      "peak_rss_ctx4096_tools_mb": 179.18,
+      "peak_rss_ctx65536_q8kv_mb": 330.55,
+      "prefill_tps": 128.35,
+      "decode_tps_cool": 127.08,
+      "decode_tps_warm": 88.94,
+      "cosine_vs_bf16": 0.997635,
+      "ppl_delta_pct": 3.167
+    },
+    {
+      "file": "klm-1.6-v6-Q8_0.gguf",
+      "file_mb": 279.42,
+      "peak_rss_ctx4096_mb": 251.44,
+      "prefill_tps": 82.06,
+      "decode_tps_warm": 76.56,
+      "cosine_vs_bf16": 0.999964
+    },
+    {
+      "file": "klm-1.6-v6-BF16.gguf",
+      "file_mb": 513.42,
+      "peak_rss_ctx4096_mb": 442.20,
+      "prefill_tps": 46.46,
+      "decode_tps_warm": 44.89,
+      "cosine_vs_bf16": 1.0
+    }
+  ],
+  "kv_cache_q8_0_ppl_delta_pct": -0.037,
+  "prefix_cache_restore_ms": "0.67-0.79"
 }

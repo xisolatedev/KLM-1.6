@@ -61,6 +61,16 @@ typedef struct {
     klm_tensor_t ffn_up;
     klm_tensor_t ffn_down;
 
+    /* Generic N-expert Sparse MoE weights (valid when num_experts >= 2) */
+    uint32_t      num_experts;
+    klm_tensor_t  ffn_router;      /* legacy linear [N, D] F32 */
+    klm_tensor_t  ffn_router_w1;   /* Path A MLP router [R, D] F32 */
+    klm_tensor_t  ffn_router_w2;   /* Path A MLP router [N, R] F32 */
+    klm_tensor_t  ffn_router_bias; /* Path A aux-loss-free selection bias [N] F32 */
+    klm_tensor_t *ffn_e_gate;      /* [N] */
+    klm_tensor_t *ffn_e_up;        /* [N] */
+    klm_tensor_t *ffn_e_down;      /* [N] */
+
     /* Attention weights (valid when is_attention == true) */
     klm_tensor_t q_proj;
     klm_tensor_t k_proj;
@@ -126,6 +136,13 @@ typedef struct {
 
 struct klm_cuda_ctx_s;
 
+/* KV cache storage precision */
+enum {
+    KLM_KV_Q8_0 = 0,
+    KLM_KV_F16  = 1,
+    KLM_KV_F32  = 2
+};
+
 /* ------------------------------------------------------------------ Execution State & Arena */
 typedef struct {
     const klm_model_t *model;
@@ -134,7 +151,8 @@ typedef struct {
     uint32_t           doc_id;
     uint32_t           doc_pos;        /* position within current doc */
     int32_t            hist[2];        /* previous two tokens for n-gram */
-    bool               kv_f32;         /* false = Q8_0 KV (default, <100MB); true = F32 debug */
+    bool               kv_f32;         /* true when kv_type == KLM_KV_F32 */
+    uint8_t            kv_type;        /* KLM_KV_Q8_0 (default) | KLM_KV_F16 | KLM_KV_F32 */
     struct klm_cuda_ctx_s *cuda_ctx;   /* non-NULL when -cuda / --cuda acceleration is enabled */
 
     /* Single contiguous 64-byte aligned buffers allocated ONCE at init */
@@ -173,7 +191,35 @@ typedef struct {
     float   *ngram_emb;                /* [ngram_dim] */
     float   *attn_scores;              /* [max_ctx] */
     float   *logits;                   /* [vocab_size] */
+
+    /* Generic MoE routing telemetry, tag-reset Turn EMA & optional disallow bitmask */
+    uint64_t moe_counts[64];
+    uint64_t moe_total;
+    uint64_t moe_top2_count;
+    uint64_t moe_disallow_mask;
+    float    router_ema[64][16];
+    uint8_t  router_ema_valid[64];
+    char     tag_ring[16];
+    uint32_t tag_ring_len;
 } klm_state_t;
+
+/* Prefix state snapshot (~3-5 MB) for < 20 ms /reset restore of static system+tool prompt */
+typedef struct {
+    uint32_t  pos;
+    uint32_t  doc_id;
+    uint32_t  doc_pos;
+    int32_t   hist[2];
+    size_t    gdn_state_bytes;
+    size_t    gdn_conv_bytes;
+    size_t    kv_row_bytes;
+    uint32_t  num_attn_layers;
+    float    *gdn_states;
+    float    *gdn_conv_win;
+    uint8_t  *kv_prefix;   /* [num_attn][2][pos][kv_row_bytes] */
+    uint32_t *doc_ids;     /* [pos] */
+    float     router_ema[64][16];
+    uint8_t   router_ema_valid[64];
+} klm_prefix_snapshot_t;
 
 /* ------------------------------------------------------------------ Sampling Config */
 typedef struct {
@@ -206,6 +252,8 @@ size_t klm_decode(const klm_tokenizer_t *tok, const int32_t *ids, int32_t n_ids,
                   char *buf, size_t buf_cap);
 
 /* Ops & Thread Pool (klm_ops.c) */
+typedef void (*klm_pfor_fn)(uint32_t i0, uint32_t i1, void *ctx);
+void klm_parallel_for(uint32_t count, klm_pfor_fn fn, void *ctx);
 void klm_set_num_threads(int n_threads);
 int  klm_get_num_threads(void);
 int  klm_default_threads(void);
@@ -222,12 +270,16 @@ float klm_dot_q8_0_f32(const void *q8_blocks, const float *x, uint32_t n);
 void klm_axpy_q8_0_f32(float *acc, const void *q8_blocks, float alpha, uint32_t n);
 
 /* Model Forward & Sampling (klm_model.c) */
+int  klm_state_init_ex(klm_state_t *st, const klm_model_t *m, uint32_t max_ctx, uint8_t kv_type);
 int  klm_state_init(klm_state_t *st, const klm_model_t *m, uint32_t max_ctx, bool kv_f32);
 int  klm_state_enable_cuda(klm_state_t *st, int device_id);
 bool klm_state_is_cuda(const klm_state_t *st);
 void klm_state_cuda_info(const klm_state_t *st, char *buf, size_t cap);
 void klm_state_reset(klm_state_t *st);
 void klm_state_free(klm_state_t *st);
+int  klm_state_snapshot_prefix(const klm_state_t *st, klm_prefix_snapshot_t *snap);
+int  klm_state_restore_prefix(klm_state_t *st, const klm_prefix_snapshot_t *snap);
+void klm_prefix_snapshot_free(klm_prefix_snapshot_t *snap);
 int  klm_forward_token(klm_state_t *st, int32_t token_id, bool compute_logits);
 int32_t klm_sample(klm_sampler_t *sp, float *logits, uint32_t real_vocab,
                    const int32_t *recent_tokens, int32_t recent_len);

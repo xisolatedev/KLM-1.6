@@ -76,7 +76,15 @@ typedef struct {
     uint32_t tie_word_embeddings; /* 1 */
     uint64_t chat_template_offset;/* 64-byte aligned offset of embedded UTF-8 Jinja2 chat_template (0 if absent) */
     uint64_t chat_template_size;  /* byte length of embedded chat_template */
-    uint8_t  reserved[72];        /* zero-padded to 256 bytes */
+    uint32_t moe_experts;         /* 0 or 1 = dense SwiGLU, N >= 2 = N-expert Sparse MoE */
+    uint32_t moe_top_k;           /* 1 or 2 active experts per token */
+    uint32_t moe_shared_expert;   /* 0 = none (Option C), 1 = shared expert */
+    uint32_t moe_expert_ff;       /* per-expert SwiGLU intermediate width (e.g. 1408) */
+    uint32_t moe_router_type;     /* 0 = linear softmax, 1 = 2-layer Cosine+SiLU+Sigmoid MLP */
+    uint32_t moe_router_hidden;   /* bottleneck hidden dim for MLP router (e.g. 64) */
+    float    moe_router_ema;      /* light tag-reset Turn EMA inertia (e.g. 0.12f) */
+    float    moe_top2_conf_tau;   /* adaptive Top-1/Top-2 threshold on s1/(s1+s2) (e.g. 0.65f) */
+    uint8_t  reserved[40];        /* zero-padded to 256 bytes */
 } klm_header_t;
 
 /* Fixed 128-byte tensor descriptor. Table starts at file offset 256. */

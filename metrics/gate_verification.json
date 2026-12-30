@@ -1,14 +1,428 @@
 {
-  "status": "pending_v5_checkpoint",
-  "engine_checks_verified": {
-    "klm_v5_chat_template_parity": true,
-    "klm_v5_native_web_search_mock": true,
-    "klm_v5_cuda_acceleration_quickjs": true
+  "gate_1": {
+    "passed": true,
+    "cosine": 0.997635,
+    "top1_match": true,
+    "Q8_0": 0.999964,
+    "BF16": 1.0
   },
-  "phase0_diagnostics_summary": {
-    "builtin_custom_collision_v4": "2/5 (3 hijacks -> targeted by 698 SFT + 220 DPO)",
-    "algorithmic_js_v4": "1/6 (targeted by 603 SFT + 240 DPO + constrained guard)",
-    "calendar_date_math_v4": "1/5 (targeted by 364 SFT + 120 DPO)",
-    "format_compliance_tools_v4": "2/5 (targeted by 699 SFT + 200 DPO)"
+  "gate_2": {
+    "passed": true,
+    "pytorch_bf16_ppl": 5.7535,
+    "c_quant_ppl": 5.9357,
+    "delta_pct": 3.167,
+    "num_sequences": 256,
+    "num_tokens": 102072,
+    "ppl_peak_rss_mb": 169.27
+  },
+  "gate_3": {
+    "passed": true,
+    "peak_rss_mb": 145.1,
+    "cur_rss_mb": 145.1,
+    "file_mb": 166.99,
+    "prefill_tps": 128.35,
+    "decode_tps": 127.08,
+    "ctx": 4096,
+    "threads": 6
+  },
+  "gate_4": {
+    "passed": true,
+    "prompts": [
+      {
+        "id": "P1",
+        "ok": true,
+        "has_think": true,
+        "thought_chars": 36,
+        "answer": "1. **Set a dedicated workspace** \u2013 Keep your home office or a quiet area separate from work.\n2. **Establish a routine** \u2013 Treat working from home as a non-negotiable appointment.\n3. **Use the Pomodoro Technique** \u2013 Work in 25-minute focused bursts followed by short breaks.",
+        "tool_calls": [],
+        "valid_json_answer": false,
+        "repetition_loop": false,
+        "reply": "<think>\nPlan three concise, actionable tips.\n</think>\n1. **Set a dedicated workspace** \u2013 Keep your home office or a quiet area separate from work.\n2. **Establish a routine** \u2013 Treat working from home as a non-negotiable appointment.\n3. **Use the Pomodoro Technique** \u2013 Work in 25-minute focused burst"
+      },
+      {
+        "id": "P2",
+        "ok": true,
+        "has_think": true,
+        "thought_chars": 92,
+        "answer": "<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"const start = 9*60 + 40, leg1 = 2*60 + 35, wait = 25, leg2 = leg1 + (10);\\nconst end = start + leg1 + wait + leg2;\\nconst out = `${Math.floor(end/60)%24}:${String(end%60).padStart(2,'0')}`;\\nJSON.stringify(out);\"}}</tool_call>\n<think>\nrun_javascript computed the exact return time as 15:25.\n</think>\nThe train gets back at **15:25**.",
+        "tool_calls": [
+          {
+            "name": "run_javascript",
+            "arguments": {
+              "code": "const start = 9*60 + 40, leg1 = 2*60 + 35, wait = 25, leg2 = leg1 + (10);\nconst end = start + leg1 + wait + leg2;\nconst out = `${Math.floor(end/60)%24}:${String(end%60).padStart(2,'0')}`;\nJSON.stringify(out);"
+            }
+          }
+        ],
+        "valid_json_answer": false,
+        "repetition_loop": false,
+        "reply": "<think>\nLet me convert all times to minutes in JavaScript so I make zero hour/minute carry mistakes.\n</think>\n<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"const start = 9*60 + 40, leg1 = 2*60 + 35, wait = 25, leg2 = leg1 + (10);\\nconst end = start + leg1 + wait + leg2;\\nconst out = `"
+      },
+      {
+        "id": "P3",
+        "ok": true,
+        "has_think": true,
+        "thought_chars": 76,
+        "answer": "<tool_call>{\"name\": \"run_command\", \"arguments\": {\"cmd\": \"find . -maxdepth 1 -type f -name \\\"*.c\\\" -size +50k\"}}</tool_call>",
+        "tool_calls": [
+          {
+            "name": "run_command",
+            "arguments": {
+              "cmd": "find . -maxdepth 1 -type f -name \"*.c\" -size +50k"
+            }
+          }
+        ],
+        "valid_json_answer": false,
+        "repetition_loop": false,
+        "reply": "<think>\nCall `run_command` with `find . -maxdepth 1 -type f -name \"*.c\" -size +50k`.\n</think>\n<tool_call>{\"name\": \"run_command\", \"arguments\": {\"cmd\": \"find . -maxdepth 1 -type f -name \\\"*.c\\\" -size +50k\"}}</tool_call>"
+      },
+      {
+        "id": "P4",
+        "ok": true,
+        "has_think": true,
+        "thought_chars": 94,
+        "answer": "<tool_call>{\"name\": \"query_sensor\", \"arguments\": {\"zone\": \"B2-east\", \"metric\": \"co2\"}}</tool_call>",
+        "tool_calls": [
+          {
+            "name": "query_sensor",
+            "arguments": {
+              "zone": "B2-east",
+              "metric": "co2"
+            }
+          }
+        ],
+        "valid_json_answer": false,
+        "repetition_loop": false,
+        "reply": "<think>\nMatch the user request directly to the declared JSON tool schema(s) and call them immediately.\n</think>\n<tool_call>{\"name\": \"query_sensor\", \"arguments\": {\"zone\": \"B2-east\", \"metric\": \"co2\"}}</tool_call>"
+      },
+      {
+        "id": "P5",
+        "ok": true,
+        "has_think": true,
+        "thought_chars": 119,
+        "answer": "{\"name\": \"Maria Gonzalez\", \"age\": 34, \"city\": \"Denver\"}",
+        "tool_calls": [],
+        "valid_json_answer": true,
+        "repetition_loop": false,
+        "reply": "<think>\nLast spring, Maria Gonzalez, who had just turned 34, moved from Austin to Denver to start a new job at a solar company.\n</think>\n{\"name\": \"Maria Gonzalez\", \"age\": 34, \"city\": \"Denver\"}"
+      }
+    ]
+  },
+  "gate_5": {
+    "passed": true,
+    "had_tool_call": true,
+    "had_tool_res": true,
+    "grounded": true
+  },
+  "gate_6": {
+    "passed": true,
+    "checks": {
+      "modpow_47_19_997": true,
+      "modpow_123456789_7": true,
+      "modpow_2_100_97": true,
+      "factorial_17": true,
+      "js_primes_1000_1500": true,
+      "timeout_500ms": true,
+      "mem_cap_4mb": true,
+      "zero_os_access": true,
+      "search_offline_guard": true
+    }
+  },
+  "gate_7": {
+    "passed": true,
+    "called_calc": true,
+    "called_js": true,
+    "has_433": true,
+    "has_71": true,
+    "think_blocks": 3,
+    "peak_rss_mb": 169.83
+  },
+  "gate_8": {
+    "passed": true,
+    "file_mb": 166.99,
+    "variants": {
+      "Q4": {
+        "file_mb": 166.99,
+        "version": 3,
+        "alignment": 64,
+        "tensor_count": 772,
+        "kv_count": 62,
+        "architecture": "klm",
+        "author": "xisolatedev",
+        "organization": "isolatedstudios",
+        "license": "CC-BY-SA-4.0",
+        "context_length": 65536,
+        "yarn_factor": 32.0,
+        "file_type": 2,
+        "has_chat_template": true,
+        "chat_template_len": 2053,
+        "has_runtime_note": true,
+        "data_offset": 193920
+      },
+      "Q8_0": {
+        "file_mb": 279.42,
+        "version": 3,
+        "alignment": 64,
+        "tensor_count": 772,
+        "kv_count": 62,
+        "architecture": "klm",
+        "author": "xisolatedev",
+        "organization": "isolatedstudios",
+        "license": "CC-BY-SA-4.0",
+        "context_length": 65536,
+        "yarn_factor": 32.0,
+        "file_type": 7,
+        "has_chat_template": true,
+        "chat_template_len": 2053,
+        "has_runtime_note": true,
+        "data_offset": 193920
+      },
+      "BF16": {
+        "file_mb": 513.42,
+        "version": 3,
+        "alignment": 64,
+        "tensor_count": 772,
+        "kv_count": 62,
+        "architecture": "klm",
+        "author": "xisolatedev",
+        "organization": "isolatedstudios",
+        "license": "CC-BY-SA-4.0",
+        "context_length": 65536,
+        "yarn_factor": 32.0,
+        "file_type": 32,
+        "has_chat_template": true,
+        "chat_template_len": 2053,
+        "has_runtime_note": true,
+        "data_offset": 193920
+      }
+    }
+  },
+  "gate_9": {
+    "passed": false,
+    "n_problems": 50,
+    "v6_correct": 7,
+    "v6_acc_pct": 14.0,
+    "v6_out": "3/25",
+    "v6_in": "4/25"
+  },
+  "gate_10": {
+    "passed": false,
+    "max_rss_mb": 170.73,
+    "prompts": [
+      {
+        "id": "L1_greeting",
+        "passed": false,
+        "peak_rss_mb": 167.91,
+        "stdout": "<think>\nCall `get_current_time` now.\n</think>\n<tool_call>{\"name\": \"get_current_time\", \"arguments\": {}}</tool_call>\n<think>\nSummarize the retrieved date and time clearly.\n</think>\nToday is **Wednesday, 2026-12-30 10:14:21 Eastern Standard Time**."
+      },
+      {
+        "id": "L2_modpow",
+        "passed": true,
+        "peak_rss_mb": 168.71,
+        "stdout": "<think>\nCompute `(123456789^7) mod 1000000007` with `big_calculator`.\n</think>\n<tool_call>{\"name\": \"big_calculator\", \"arguments\": {\"expression\": \"(123456789^7) mod 1000000007\"}}</tool_call>\n<think>\nReport the exact result returned by the tool.\n</think>\n`(123456789^7) mod 1000000007` = **699994596**."
+      },
+      {
+        "id": "L3_fact35_tz",
+        "passed": true,
+        "peak_rss_mb": 170.0,
+        "stdout": "<think>\nStep 1: Compute exact `35!` via `big_calculator`.\n</think>\n<tool_call>{\"name\": \"big_calculator\", \"arguments\": {\"expression\": \"35!\"}}</tool_call>\n<think>\nStep 2: Now call `run_javascript` on \"10333147966386144929666651337523200000000\" to compute exact `trailingZeros` and `totalDigits: s.lengt"
+      },
+      {
+        "id": "L4_js_str",
+        "passed": false,
+        "peak_rss_mb": 169.34,
+        "stdout": "<think>\nI will use run_javascript with descriptive variable names (`text`, `targetChar`) and return a single `JSON.stringify({ count, reversed })` object.\n</think>\n<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"const text = \\\"strawberry raspberry cranberry\\\"; const targetChar = \\\"r\\\"; "
+      },
+      {
+        "id": "L5_chain_2_64",
+        "passed": true,
+        "peak_rss_mb": 170.73,
+        "stdout": "<think>\nStep 1: Compute `2^64 - 1` with `big_calculator`.\n</think>\n<tool_call>{\"name\": \"big_calculator\", \"arguments\": {\"expression\": \"2^64 - 1\"}}</tool_call>\n<think>\nStep 2: Pass the exact string \"18446744073709551615\" to `run_javascript` and count each digit 0-9 with `freq[ch]++`.\n</think>\n<tool_ca"
+      },
+      {
+        "id": "L6_timeout",
+        "passed": true,
+        "peak_rss_mb": 169.11,
+        "stdout": "<think>\nCall `run_javascript` with `while(true){}`.\n</think>\n<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"while(true){}\"}}</tool_call>\n<think>\nExplain the sandbox error clearly (timeout, no infinite loop) without retrying.\n</think>\nAssuming the sandbox aborted after 500 ms due to the"
+      },
+      {
+        "id": "L7_json_restraint",
+        "passed": true,
+        "peak_rss_mb": 167.35,
+        "stdout": "<think>\nExtract name (`Elena`), role (`firmware engineer`), and current city (`Chicago`, NOT previous city `Seattle`). No tool calls needed. Output ONLY a valid JSON object with keys \"name\", \"role\", \"city\".\n</think>\n{\"name\": \"Elena\", \"role\": \"firmware engineer\", \"city\": \"Chicago\"}"
+      },
+      {
+        "id": "L8_live_time",
+        "passed": true,
+        "peak_rss_mb": 167.65,
+        "stdout": "<think>\nStep 1: Call `get_current_time` for today's exact date and time.\n</think>\n<tool_call>{\"name\": \"get_current_time\", \"arguments\": {}}</tool_call>\n<think>\nStep 2: Today is 2026-12-27. Today's exact date and time is 2026-12-27T02:15:00 EST.\n</think>\nToday is **Sunday, 2026-12-27 02:15:00 EST**."
+      }
+    ]
+  },
+  "gate_11": {
+    "passed": true,
+    "cases": [
+      {
+        "id": "C1_single",
+        "passed": true,
+        "calls": [
+          {
+            "name": "convert_currency",
+            "arguments": {
+              "amount": 250,
+              "from_curr": "USD",
+              "to_curr": "EUR"
+            }
+          }
+        ]
+      },
+      {
+        "id": "C2_parallel",
+        "passed": true,
+        "calls": [
+          {
+            "name": "get_weather",
+            "arguments": {
+              "city": "Tokyo"
+            }
+          },
+          {
+            "name": "set_timer",
+            "arguments": {
+              "minutes": 10,
+              "label": "tea"
+            }
+          }
+        ]
+      },
+      {
+        "id": "C3_restraint",
+        "passed": true,
+        "calls": []
+      }
+    ]
+  },
+  "gate_12": {
+    "passed": false,
+    "fact25": true,
+    "mississippi": false,
+    "v3_ppl": 5.4892,
+    "v6_ppl": 5.0543
+  },
+  "gate_13": {
+    "passed": true,
+    "web_search_ok": true,
+    "calendar_ok": true,
+    "max_rss_mb": 169.55
+  },
+  "gate_14": {
+    "passed": false,
+    "builtin_custom_3par": false,
+    "pal_primes": false,
+    "bullets3_builtin": true
+  },
+  "gate_15": {
+    "passed": true,
+    "restore_ms": 0.79,
+    "peak_rss_mb": 179.18,
+    "decode_tps": 127.08,
+    "utf8_ok": true
+  },
+  "gate_16": {
+    "passed": false,
+    "sqlite_ok": false,
+    "live_search_ok": true,
+    "docs_ok": true,
+    "honesty_ok": false,
+    "honesty_ans": "Geometry Dash is a 2D platform that lets you create and edit 3D models in Unity using the Geometry Dash editor."
+  },
+  "gate_17": {
+    "passed": false,
+    "proot_ok": false,
+    "safe_shell_ok": true,
+    "parallel_table_ok": true
+  },
+  "gate_18": {
+    "passed": true,
+    "mixed_pcts": [
+      13.3,
+      24.2,
+      27.2,
+      35.4
+    ],
+    "no_collapse": true,
+    "dom_matches": 3,
+    "per_domain": {
+      "dom0_English/IFEval": [
+        86.2,
+        5.2,
+        8.6,
+        0.0
+      ],
+      "dom1_Code/JS/Math": [
+        7.5,
+        32.3,
+        19.9,
+        40.3
+      ],
+      "dom2_Linux/PRoot": [
+        9.6,
+        0.9,
+        89.5,
+        0.0
+      ],
+      "dom3_Tools/MCP/SQLite": [
+        7.1,
+        24.3,
+        25.5,
+        43.1
+      ]
+    }
+  },
+  "gate_19": {
+    "passed": false,
+    "greeting_prefix_ok": false,
+    "clock_chain_ok": false,
+    "hammer_unseen_ok": true,
+    "open_meteo_ok": true,
+    "restore_ms": 0.67
+  },
+  "gate_20": {
+    "passed": false,
+    "niah": {
+      "32K": {
+        "hit": true,
+        "rss_mb": 239.89,
+        "out": "<think>\nThe exact value of `orbital_beacon_key` from the archive is ORBIT-74921-ZETA.\n</think>\nThe exact value of `orbital_beacon_key` is **"
+      },
+      "48K": {
+        "hit": false,
+        "rss_mb": 291.35,
+        "out": "<think>\nThe exact value of cryo_valve_code is"
+      },
+      "60K": {
+        "hit": false,
+        "rss_mb": 330.55,
+        "out": "<think>\nThe question asks for"
+      }
+    },
+    "niah_gpu_fp32": {
+      "hits": "2/3",
+      "32K": {
+        "hit": true,
+        "out": "The exact value of `orbital_beacon_key` in the archive is ORBIT-74921-ZETA.\n</think>\nThe exact value of `orbital_beacon_key` is **ORBIT-74921-ZETA**"
+      },
+      "48K": {
+        "hit": true,
+        "out": "The user is asking for the exact value of the cryo_valve_code in the archive. Looking at the archive, I can see that the cryo_valve_code is CRYO-58319-KAPPA."
+      },
+      "60K": {
+        "hit": false,
+        "out": "The user is asking for the exact value of `Quantum_sync_pin` in the archive..."
+      }
+    },
+    "max_rss_64k_mb": 330.55,
+    "kv_delta_pct": -0.037,
+    "rss_ok": true,
+    "kv_ok": true
   }
 }

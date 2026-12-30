@@ -4,6 +4,7 @@
  * strict HTML/script stripping, max_results <= 3, compact JSON <= 1,200 chars total.
  */
 #include "klm_http.h"
+#include "klm_mcp.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -19,8 +20,8 @@
 #endif
 
 #define KLM_HTTP_MAX_BYTES   (256u * 1024u)
-#define KLM_HTTP_TIMEOUT_MS  5000
-#define KLM_SEARCH_MAX_JSON  1200u
+#define KLM_HTTP_TIMEOUT_MS  8000
+#define KLM_SEARCH_MAX_JSON  1400u
 
 typedef struct {
     char  *data;
@@ -94,6 +95,7 @@ static void strip_html_clean(const char *in, char *out, size_t cap) {
             else if (strncmp(p, "gt;",   3) == 0) { ch = '>';  p += 3; }
             else if (strncmp(p, "quot;", 5) == 0) { ch = '"';  p += 5; }
             else if (strncmp(p, "#39;",  4) == 0) { ch = '\''; p += 4; }
+            else if (strncmp(p, "#039;", 5) == 0) { ch = '\''; p += 5; }
             else if (strncmp(p, "apos;", 5) == 0) { ch = '\''; p += 5; }
             else if (strncmp(p, "nbsp;", 5) == 0) { ch = ' ';  p += 5; }
         }
@@ -133,7 +135,7 @@ static int http_get_raw(const char *url, http_buf_t *out, char *err_buf, size_t 
         return -1;
     }
 
-    HINTERNET hSession = WinHttpOpen(L"KLM-v5-Engine/1.0 (https://huggingface.co)",
+    HINTERNET hSession = WinHttpOpen(L"KLM-Engine/6.0 (https://huggingface.co; pure-c-local-agent)",
                                      WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                      WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) {
@@ -142,6 +144,8 @@ static int http_get_raw(const char *url, http_buf_t *out, char *err_buf, size_t 
     }
     WinHttpSetTimeouts(hSession, KLM_HTTP_TIMEOUT_MS, KLM_HTTP_TIMEOUT_MS,
                        KLM_HTTP_TIMEOUT_MS, KLM_HTTP_TIMEOUT_MS);
+    DWORD redir_policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+    WinHttpSetOption(hSession, WINHTTP_OPTION_REDIRECT_POLICY, &redir_policy, sizeof(redir_policy));
 
     HINTERNET hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
     if (!hConnect) {
@@ -161,8 +165,8 @@ static int http_get_raw(const char *url, http_buf_t *out, char *err_buf, size_t 
         return -1;
     }
 
-    BOOL ok = WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                                 WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+    BOOL ok = WinHttpSendRequest(hRequest, L"Accept: application/json, text/html;q=0.9, */*;q=0.8\r\n",
+                                 (DWORD)-1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
               WinHttpReceiveResponse(hRequest, NULL);
     if (!ok) {
         DWORD ec = GetLastError();
@@ -260,7 +264,7 @@ static int http_get_raw(const char *url, http_buf_t *out, char *err_buf, size_t 
 /* ------------------------------------------------------------------ Lightweight JSON / HTML Parsers */
 typedef struct {
     char title[128];
-    char snippet[280];
+    char snippet[512];
     char url[200];
 } search_item_t;
 
@@ -387,6 +391,57 @@ static int parse_wikipedia_json(const char *body, search_item_t *items, int max_
     return n;
 }
 
+static void url_decode_str(const char *src, char *dst, size_t cap) {
+    size_t w = 0;
+    for (const char *p = src; *p && w + 1 < cap; p++) {
+        if (*p == '%' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) {
+            char hx[3] = {p[1], p[2], '\0'};
+            dst[w++] = (char)strtoul(hx, NULL, 16);
+            p += 2;
+        } else if (*p == '+') {
+            dst[w++] = ' ';
+        } else {
+            dst[w++] = *p;
+        }
+    }
+    dst[w] = '\0';
+}
+
+static void clean_ddg_url(const char *raw_href, char *out, size_t cap) {
+    out[0] = '\0';
+    if (!raw_href || !raw_href[0]) return;
+    /* Unwrap //duckduckgo.com/l/?uddg=https%3A%2F%2F...&rut=... */
+    const char *uddg = strstr(raw_href, "uddg=");
+    if (uddg) {
+        uddg += 5;
+        const char *amp = strchr(uddg, '&');
+        size_t len = amp ? (size_t)(amp - uddg) : strlen(uddg);
+        char enc[512];
+        if (len >= sizeof(enc)) len = sizeof(enc) - 1;
+        memcpy(enc, uddg, len);
+        enc[len] = '\0';
+        url_decode_str(enc, out, cap);
+        return;
+    }
+    if (strncmp(raw_href, "//", 2) == 0) {
+        snprintf(out, cap, "https:%s", raw_href);
+    } else {
+        snprintf(out, cap, "%s", raw_href);
+    }
+}
+
+static bool is_ddg_ad_item(const char *href, const char *title) {
+    if (!title || !title[0]) return true;
+    if (strcmp(title, "more info") == 0 || strcmp(title, "More info") == 0) return true;
+    if (!href || !href[0]) return true;
+    if (strstr(href, "duckduckgo.com/y.js") != NULL) return true;
+    if (strstr(href, "ads-by-microsoft") != NULL) return true;
+    if (strstr(href, "duckduckgo-help-pages") != NULL) return true;
+    if (strstr(href, "ad_domain=") != NULL) return true;
+    if (strstr(href, "bing.com/aclick") != NULL) return true;
+    return false;
+}
+
 static int parse_ddg_lite_html(const char *html, search_item_t *items, int max_n) {
     const char *p = html;
     int n = 0;
@@ -398,30 +453,49 @@ static int parse_ddg_lite_html(const char *html, search_item_t *items, int max_n
         const char *aend = strstr(gt + 1, "</a>");
         if (!aend) break;
 
-        memset(&items[n], 0, sizeof(items[n]));
-        size_t tlen = (size_t)(aend - (gt + 1));
+        /* Check if this link sits inside a sponsored ad row */
+        const char *row_back = (lnk > html + 400) ? (lnk - 400) : html;
+        bool is_ad_row = false;
+        const char *ad_cls = strstr(row_back, "result--ad");
+        if (ad_cls && ad_cls < lnk) is_ad_row = true;
+
         char raw_t[256];
+        size_t tlen = (size_t)(aend - (gt + 1));
         if (tlen >= sizeof(raw_t)) tlen = sizeof(raw_t) - 1;
         memcpy(raw_t, gt + 1, tlen);
         raw_t[tlen] = '\0';
-        strip_html_clean(raw_t, items[n].title, sizeof(items[n].title));
+        char clean_t[128] = {0};
+        strip_html_clean(raw_t, clean_t, sizeof(clean_t));
 
-        /* Look backwards briefly for href="..." */
-        const char *hback = (lnk > html + 200) ? (lnk - 200) : html;
-        const char *href = strstr(hback, "href=\"");
-        if (href && href < lnk) {
+        /* Look backwards for href="..." inside the opening <a ...> tag */
+        char raw_href[512] = {0};
+        const char *atag = lnk;
+        while (atag > row_back && *atag != '<') atag--;
+        const char *href = strstr(atag, "href=\"");
+        if (href && href < gt) {
             href += 6;
             const char *hend = strchr(href, '"');
-            if (hend) {
+            if (hend && hend < gt) {
                 size_t ulen = (size_t)(hend - href);
-                if (ulen >= sizeof(items[n].url)) ulen = sizeof(items[n].url) - 1;
-                memcpy(items[n].url, href, ulen);
-                items[n].url[ulen] = '\0';
+                if (ulen >= sizeof(raw_href)) ulen = sizeof(raw_href) - 1;
+                memcpy(raw_href, href, ulen);
+                raw_href[ulen] = '\0';
             }
         }
 
+        if (is_ad_row || is_ddg_ad_item(raw_href, clean_t)) {
+            p = aend + 4;
+            continue;
+        }
+
+        memset(&items[n], 0, sizeof(items[n]));
+        snprintf(items[n].title, sizeof(items[n].title), "%s", clean_t);
+        clean_ddg_url(raw_href, items[n].url, sizeof(items[n].url));
+
+        /* Only grab result-snippet if it appears before the next result-link */
+        const char *next_lnk = strstr(aend + 4, "result-link");
         const char *snip = strstr(aend, "result-snippet");
-        if (snip) {
+        if (snip && (!next_lnk || snip < next_lnk)) {
             const char *sgt = strchr(snip, '>');
             const char *send = sgt ? strstr(sgt + 1, "</td>") : NULL;
             if (sgt && send) {
@@ -433,7 +507,7 @@ static int parse_ddg_lite_html(const char *html, search_item_t *items, int max_n
                 strip_html_clean(raw_s, items[n].snippet, sizeof(items[n].snippet));
             }
         }
-        if (items[n].title[0]) n++;
+        if (items[n].title[0] && items[n].url[0]) n++;
         p = aend + 4;
     }
     return n;
@@ -448,7 +522,8 @@ static void format_results_json(const search_item_t *items, int n, const char *e
         pos += (size_t)snprintf(out + pos, cap - pos, "{\"title\": \"");
         pos = json_esc_append(out, cap - 48, pos, items[i].title, 80);
         pos += (size_t)snprintf(out + pos, cap - pos, "\", \"snippet\": \"");
-        pos = json_esc_append(out, cap - 48, pos, items[i].snippet, 220);
+        size_t snip_lim = (i == 0) ? 450u : 220u;
+        pos = json_esc_append(out, cap - 48, pos, items[i].snippet, snip_lim);
         pos += (size_t)snprintf(out + pos, cap - pos, "\", \"url\": \"");
         pos = json_esc_append(out, cap - 36, pos, items[i].url, 120);
         pos += (size_t)snprintf(out + pos, cap - pos, "\"}");
@@ -460,6 +535,120 @@ static void format_results_json(const search_item_t *items, int n, const char *e
     } else {
         snprintf(out + pos, cap - pos, "], \"error\": null}");
     }
+}
+
+/* ------------------------------------------------------------------ Native HTTP POST JSON (for MCP) */
+int klm_http_post_json(const char *url, const char *auth_bearer, const char *body_json,
+                       char *resp_out, size_t resp_cap, char *err_buf, size_t err_cap) {
+    if (!url || !body_json || !resp_out || resp_cap < 2) {
+        if (err_buf && err_cap) snprintf(err_buf, err_cap, "invalid POST arguments");
+        return -1;
+    }
+    resp_out[0] = '\0';
+#ifdef _WIN32
+    wchar_t wurl[2048];
+    if (MultiByteToWideChar(CP_UTF8, 0, url, -1, wurl, (int)(sizeof(wurl) / sizeof(wurl[0]))) <= 0) {
+        snprintf(err_buf, err_cap, "invalid URL encoding");
+        return -1;
+    }
+    URL_COMPONENTS uc;
+    memset(&uc, 0, sizeof(uc));
+    uc.dwStructSize = sizeof(uc);
+    wchar_t host[256] = {0}, path[1536] = {0};
+    uc.lpszHostName = host; uc.dwHostNameLength = 256;
+    uc.lpszUrlPath  = path; uc.dwUrlPathLength  = 1536;
+    if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) {
+        snprintf(err_buf, err_cap, "failed to parse POST URL");
+        return -1;
+    }
+    HINTERNET hSession = WinHttpOpen(L"KLM-v6-Engine/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hSession) { snprintf(err_buf, err_cap, "WinHttpOpen failed"); return -1; }
+    WinHttpSetTimeouts(hSession, KLM_HTTP_TIMEOUT_MS, KLM_HTTP_TIMEOUT_MS,
+                       KLM_HTTP_TIMEOUT_MS, KLM_HTTP_TIMEOUT_MS);
+    HINTERNET hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
+    if (!hConnect) { WinHttpCloseHandle(hSession); snprintf(err_buf, err_cap, "connection failed"); return -1; }
+    DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+    HINTERNET hReq = WinHttpOpenRequest(hConnect, L"POST", path[0] ? path : L"/", NULL,
+                                        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    if (!hReq) { WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); snprintf(err_buf, err_cap, "WinHttpOpenRequest failed"); return -1; }
+
+    char hdr_utf8[512];
+    if (auth_bearer && auth_bearer[0]) {
+        snprintf(hdr_utf8, sizeof(hdr_utf8),
+                 "Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\nAuthorization: Bearer %s\r\n",
+                 auth_bearer);
+    } else {
+        snprintf(hdr_utf8, sizeof(hdr_utf8),
+                 "Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\n");
+    }
+    wchar_t whdr[512];
+    MultiByteToWideChar(CP_UTF8, 0, hdr_utf8, -1, whdr, 512);
+    DWORD blen = (DWORD)strlen(body_json);
+    BOOL ok = WinHttpSendRequest(hReq, whdr, (DWORD)-1L, (LPVOID)body_json, blen, blen, 0) &&
+              WinHttpReceiveResponse(hReq, NULL);
+    if (!ok) {
+        DWORD ec = GetLastError();
+        WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);
+        snprintf(err_buf, err_cap, "HTTP POST failed (WinHTTP error %lu)", (unsigned long)ec);
+        return -1;
+    }
+    DWORD status = 0, ssz = sizeof(status);
+    WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                        WINHTTP_HEADER_NAME_BY_INDEX, &status, &ssz, WINHTTP_NO_HEADER_INDEX);
+    if (status < 200 || status >= 400) {
+        WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);
+        snprintf(err_buf, err_cap, "HTTP POST status %lu", (unsigned long)status);
+        return -1;
+    }
+    size_t max_r = (resp_cap - 1 < KLM_HTTP_MAX_BYTES) ? (resp_cap - 1) : KLM_HTTP_MAX_BYTES;
+    size_t got_tot = 0;
+    for (;;) {
+        DWORD avail = 0;
+        if (!WinHttpQueryDataAvailable(hReq, &avail) || avail == 0 || got_tot >= max_r) break;
+        DWORD to_read = avail;
+        if (got_tot + to_read > max_r) to_read = (DWORD)(max_r - got_tot);
+        DWORD got = 0;
+        if (!WinHttpReadData(hReq, resp_out + got_tot, to_read, &got) || got == 0) break;
+        got_tot += (size_t)got;
+    }
+    resp_out[got_tot] = '\0';
+    WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);
+    return 0;
+#else
+    CURL *c = curl_easy_init();
+    if (!c) { snprintf(err_buf, err_cap, "curl_easy_init failed"); return -1; }
+    http_buf_t b;
+    b.data = resp_out;
+    b.len  = 0;
+    b.cap  = (resp_cap - 1 < KLM_HTTP_MAX_BYTES) ? (resp_cap - 1) : KLM_HTTP_MAX_BYTES;
+    struct curl_slist *hdrs = NULL;
+    hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
+    hdrs = curl_slist_append(hdrs, "Accept: application/json, text/event-stream");
+    if (auth_bearer && auth_bearer[0]) {
+        char ab[384];
+        snprintf(ab, sizeof(ab), "Authorization: Bearer %s", auth_bearer);
+        hdrs = curl_slist_append(hdrs, ab);
+    }
+    curl_easy_setopt(c, CURLOPT_URL, url);
+    curl_easy_setopt(c, CURLOPT_POST, 1L);
+    curl_easy_setopt(c, CURLOPT_POSTFIELDS, body_json);
+    curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);
+    curl_easy_setopt(c, CURLOPT_USERAGENT, "KLM-v6-Engine/1.0");
+    curl_easy_setopt(c, CURLOPT_TIMEOUT_MS, (long)KLM_HTTP_TIMEOUT_MS);
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, curl_write_cb);
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &b);
+    CURLcode res = curl_easy_perform(c);
+    long status = 0;
+    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+    curl_slist_free_all(hdrs);
+    curl_easy_cleanup(c);
+    if ((res != CURLE_OK && res != CURLE_WRITE_ERROR) || status < 200 || status >= 400) {
+        snprintf(err_buf, err_cap, "HTTP POST failed (status %ld)", status);
+        return -1;
+    }
+    return 0;
+#endif
 }
 
 int klm_web_search(const klm_search_cfg_t *cfg, const char *query, int max_results,
@@ -496,6 +685,11 @@ int klm_web_search(const klm_search_cfg_t *cfg, const char *query, int max_resul
     http_buf_t buf;
     char err_buf[256] = {0};
 
+    /* Backend 0: Exa MCP Streamable HTTP (when --mcp-exa / KLM_EXA_URL is enabled) */
+    if (cfg && cfg->use_exa_mcp) {
+        if (klm_mcp_exa_search(cfg, query, max_results, json_out, json_cap) == 0) return 0;
+    }
+
     /* Backend 1: Custom SearXNG / JSON endpoint (--search-url or KLM_SEARCH_URL) */
     const char *endpoint = (cfg && cfg->search_url && cfg->search_url[0]) ? cfg->search_url : getenv("KLM_SEARCH_URL");
     if (endpoint && endpoint[0]) {
@@ -512,30 +706,287 @@ int klm_web_search(const klm_search_cfg_t *cfg, const char *query, int max_resul
         return 0;
     }
 
-    /* Backend 2a: Zero-key Wikipedia Search JSON API */
+    /* Backend 2: Zero-key Hybrid (Open-Meteo weather card + Wikipedia Search/REST Summary + Ad-Free DDG Lite) */
+    int n_found = 0;
+
+    /* Auto-enrich weather/forecast web searches with live Open-Meteo data as results[0]! */
+    {
+        char lowq[256];
+        size_t ql = strlen(query);
+        if (ql >= sizeof(lowq)) ql = sizeof(lowq) - 1;
+        for (size_t k = 0; k < ql; k++) lowq[k] = (char)tolower((unsigned char)query[k]);
+        lowq[ql] = '\0';
+        if (strstr(lowq, "weather") || strstr(lowq, "forecast")) {
+            /* Extract city by stripping filler words */
+            char city[128] = {0};
+            const char *in_pos = strstr(lowq, " in ");
+            const char *src_c = in_pos ? (query + (size_t)(in_pos - lowq) + 4) : query;
+            char tmp_c[128];
+            snprintf(tmp_c, sizeof(tmp_c), "%s", src_c);
+            /* Token-filter common non-city words */
+            size_t cw = 0;
+            char *tok_p = tmp_c;
+            while (*tok_p) {
+                while (*tok_p && (isspace((unsigned char)*tok_p) || *tok_p == '?' || *tok_p == ',')) tok_p++;
+                if (!*tok_p) break;
+                char *ts = tok_p;
+                while (*tok_p && !isspace((unsigned char)*tok_p) && *tok_p != '?' && *tok_p != ',') tok_p++;
+                char saved = *tok_p;
+                *tok_p = '\0';
+                char lw[64] = {0};
+                for (size_t k = 0; ts[k] && k + 1 < sizeof(lw); k++) lw[k] = (char)tolower((unsigned char)ts[k]);
+                if (strcmp(lw, "current") != 0 && strcmp(lw, "live") != 0 && strcmp(lw, "weather") != 0 &&
+                    strcmp(lw, "forecast") != 0 && strcmp(lw, "temperature") != 0 && strcmp(lw, "right") != 0 &&
+                    strcmp(lw, "now") != 0 && strcmp(lw, "today") != 0 && strcmp(lw, "the") != 0 &&
+                    strcmp(lw, "in") != 0 && strcmp(lw, "for") != 0 && strcmp(lw, "of") != 0) {
+                    if (cw > 0 && cw + 1 < sizeof(city)) city[cw++] = ' ';
+                    for (size_t k = 0; ts[k] && cw + 1 < sizeof(city); k++) city[cw++] = ts[k];
+                }
+                *tok_p = saved;
+            }
+            city[cw] = '\0';
+            if (city[0]) {
+                char wx_json[1024] = {0};
+                if (klm_get_weather(cfg, city, wx_json, sizeof(wx_json)) == 0 && strstr(wx_json, "\"error\": null")) {
+                    memset(&items[0], 0, sizeof(items[0]));
+                    snprintf(items[0].title, sizeof(items[0].title), "Live Weather: %s (Open-Meteo)", city);
+                    snprintf(items[0].snippet, sizeof(items[0].snippet), "%s", wx_json);
+                    snprintf(items[0].url, sizeof(items[0].url), "https://open-meteo.com/");
+                    format_results_json(items, 1, NULL, json_out, json_cap);
+                    return 0;
+                }
+            }
+        }
+    }
+
     char wiki_url[1024];
     snprintf(wiki_url, sizeof(wiki_url),
              "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=%s&srlimit=%d&format=json&utf8=1",
              q_enc, max_results);
     if (http_get_raw(wiki_url, &buf, err_buf, sizeof(err_buf)) == 0) {
-        int n = parse_wikipedia_json(buf.data, items, max_results);
+        n_found = parse_wikipedia_json(buf.data, items, max_results);
         http_buf_free(&buf);
-        if (n > 0) {
-            format_results_json(items, n, NULL, json_out, json_cap);
-            return 0;
+        /* Enrich top Wikipedia hit with its crisp REST v1 summary extract (full paragraph, no HTML fragments) */
+        if (n_found > 0 && items[0].title[0]) {
+            char slug[256] = {0};
+            char slug_enc[384] = {0};
+            size_t si = 0;
+            for (size_t k = 0; items[0].title[k] && si + 1 < sizeof(slug); k++) {
+                slug[si++] = (items[0].title[k] == ' ') ? '_' : items[0].title[k];
+            }
+            url_encode(slug, slug_enc, sizeof(slug_enc));
+            char sum_url[1024];
+            snprintf(sum_url, sizeof(sum_url), "https://en.wikipedia.org/api/rest_v1/page/summary/%s", slug_enc);
+            http_buf_t sbuf;
+            char serr[128] = {0};
+            if (http_get_raw(sum_url, &sbuf, serr, sizeof(serr)) == 0) {
+                const char *cur = sbuf.data;
+                const char *lim = sbuf.data + sbuf.len;
+                char ext[512] = {0};
+                if (next_json_str(&cur, lim, "extract", ext, sizeof(ext)) && strlen(ext) > 30) {
+                    strip_html_clean(ext, items[0].snippet, sizeof(items[0].snippet));
+                }
+                http_buf_free(&sbuf);
+            }
         }
     }
 
-    /* Backend 2b: DuckDuckGo Lite HTML fallback */
-    char ddg_url[1024];
-    snprintf(ddg_url, sizeof(ddg_url), "https://lite.duckduckgo.com/lite/?q=%s", q_enc);
-    if (http_get_raw(ddg_url, &buf, err_buf, sizeof(err_buf)) == 0) {
-        int n = parse_ddg_lite_html(buf.data, items, max_results);
-        http_buf_free(&buf);
-        format_results_json(items, n, n > 0 ? NULL : "no search results found", json_out, json_cap);
+    /* Complement with Ad-Free DuckDuckGo Lite for live web / non-Wikipedia coverage */
+    if (n_found < max_results) {
+        char ddg_url[1024];
+        snprintf(ddg_url, sizeof(ddg_url), "https://lite.duckduckgo.com/lite/?q=%s", q_enc);
+        if (http_get_raw(ddg_url, &buf, err_buf, sizeof(err_buf)) == 0) {
+            search_item_t ddg_items[3];
+            int nd = parse_ddg_lite_html(buf.data, ddg_items, max_results);
+            http_buf_free(&buf);
+            for (int i = 0; i < nd && n_found < max_results; i++) {
+                bool dup = false;
+                for (int j = 0; j < n_found; j++) {
+                    if (strcmp(items[j].url, ddg_items[i].url) == 0) { dup = true; break; }
+                }
+                if (!dup) items[n_found++] = ddg_items[i];
+            }
+        }
+    }
+
+    if (n_found > 0) {
+        format_results_json(items, n_found, NULL, json_out, json_cap);
         return 0;
     }
 
-    format_results_json(NULL, 0, err_buf[0] ? err_buf : "web search unreachable (offline)", json_out, json_cap);
+    format_results_json(NULL, 0, err_buf[0] ? err_buf : "no search results found", json_out, json_cap);
+    return 0;
+}
+
+/* ------------------------------------------------------------------ Native Open-Meteo Live Weather (Zero API Key) */
+static int json_get_double_in(const char *start, const char *limit, const char *key, double *out_val) {
+    size_t klen = strlen(key);
+    const char *p = start;
+    while (p < limit) {
+        if (*p != '"') { p++; continue; }
+        const char *ks = p + 1;
+        const char *ke = ks;
+        while (ke < limit && *ke != '"') {
+            if (*ke == '\\' && ke + 1 < limit) ke += 2;
+            else ke++;
+        }
+        if (ke >= limit) break;
+        p = ke + 1;
+        while (p < limit && isspace((unsigned char)*p)) p++;
+        if (p >= limit || *p != ':') continue;
+        p++;
+        while (p < limit && isspace((unsigned char)*p)) p++;
+        if ((size_t)(ke - ks) == klen && memcmp(ks, key, klen) == 0) {
+            if (p < limit && *p == '[') {
+                p++;
+                while (p < limit && isspace((unsigned char)*p)) p++;
+            }
+            char *endp = NULL;
+            double v = strtod(p, &endp);
+            if (endp && endp > p) {
+                *out_val = v;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static const char *wmo_code_to_text(int code) {
+    switch (code) {
+        case 0: return "Clear sky";
+        case 1: return "Mainly clear";
+        case 2: return "Partly cloudy";
+        case 3: return "Overcast";
+        case 45: case 48: return "Fog";
+        case 51: case 53: case 55: return "Drizzle";
+        case 56: case 57: return "Freezing drizzle";
+        case 61: return "Slight rain";
+        case 63: return "Moderate rain";
+        case 65: return "Heavy rain";
+        case 66: case 67: return "Freezing rain";
+        case 71: return "Slight snow";
+        case 73: return "Moderate snow";
+        case 75: return "Heavy snow";
+        case 77: return "Snow grains";
+        case 80: case 81: case 82: return "Rain showers";
+        case 85: case 86: return "Snow showers";
+        case 95: return "Thunderstorm";
+        case 96: case 99: return "Thunderstorm with hail";
+        default: return "Unknown";
+    }
+}
+
+int klm_get_weather(const klm_search_cfg_t *cfg, const char *city,
+                    char *json_out, size_t json_cap) {
+    if (!city || !city[0] || !json_out || json_cap < 128) return -1;
+
+    if (cfg && cfg->mock_weather && cfg->mock_weather[0]) {
+        snprintf(json_out, json_cap, "%s", cfg->mock_weather);
+        return 0;
+    }
+    if (cfg && cfg->offline) {
+        snprintf(json_out, json_cap, "{\"error\": \"offline mode enabled; get_weather disabled\"}");
+        return 0;
+    }
+
+    char city_enc[256];
+    url_encode(city, city_enc, sizeof(city_enc));
+    char geo_url[512];
+    snprintf(geo_url, sizeof(geo_url),
+             "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1&language=en&format=json",
+             city_enc);
+
+    http_buf_t gbuf;
+    char err_buf[256] = {0};
+    if (http_get_raw(geo_url, &gbuf, err_buf, sizeof(err_buf)) != 0) {
+        snprintf(json_out, json_cap, "{\"error\": \"geocoding failed: %s\"}", err_buf);
+        return 0;
+    }
+
+    const char *rarr = strstr(gbuf.data, "\"results\"");
+    const char *robj = rarr ? strchr(rarr, '{') : NULL;
+    const char *rend = robj ? find_obj_end(robj, gbuf.data + gbuf.len) : NULL;
+    if (!robj || !rend) {
+        http_buf_free(&gbuf);
+        snprintf(json_out, json_cap, "{\"error\": \"city not found: %s\"}", city);
+        return 0;
+    }
+
+    char loc_name[96] = {0}, country[64] = {0};
+    const char *c1 = robj, *c2 = robj;
+    next_json_str(&c1, rend, "name", loc_name, sizeof(loc_name));
+    next_json_str(&c2, rend, "country", country, sizeof(country));
+    double lat = 0.0, lon = 0.0;
+    bool got_lat = json_get_double_in(robj, rend, "latitude", &lat) != 0;
+    bool got_lon = json_get_double_in(robj, rend, "longitude", &lon) != 0;
+    http_buf_free(&gbuf);
+
+    if (!got_lat || !got_lon) {
+        snprintf(json_out, json_cap, "{\"error\": \"missing coordinates for %s\"}", city);
+        return 0;
+    }
+
+    char wx_url[768];
+    snprintf(wx_url, sizeof(wx_url),
+             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"
+             "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+             "&forecast_days=1&timezone=auto",
+             lat, lon);
+
+    http_buf_t wbuf;
+    if (http_get_raw(wx_url, &wbuf, err_buf, sizeof(err_buf)) != 0) {
+        snprintf(json_out, json_cap, "{\"error\": \"weather fetch failed: %s\"}", err_buf);
+        return 0;
+    }
+
+    const char *wlim = wbuf.data + wbuf.len;
+    char tz[64] = {0};
+    const char *ctz = wbuf.data;
+    next_json_str(&ctz, wlim, "timezone", tz, sizeof(tz));
+
+    const char *cur_k = strstr(wbuf.data, "\"current\"");
+    const char *cur_o = cur_k ? strchr(cur_k, '{') : NULL;
+    const char *cur_e = cur_o ? find_obj_end(cur_o, wlim) : NULL;
+
+    const char *day_k = strstr(wbuf.data, "\"daily\"");
+    const char *day_o = day_k ? strchr(day_k, '{') : NULL;
+    const char *day_e = day_o ? find_obj_end(day_o, wlim) : NULL;
+
+    double temp_c = 0.0, feels_c = 0.0, hum = 0.0, wind = 0.0, wcode = -1.0;
+    double hi_c = 0.0, lo_c = 0.0, precip = 0.0;
+    bool has_cur = false;
+    if (cur_o && cur_e) {
+        has_cur = json_get_double_in(cur_o, cur_e, "temperature_2m", &temp_c) != 0;
+        json_get_double_in(cur_o, cur_e, "apparent_temperature", &feels_c);
+        json_get_double_in(cur_o, cur_e, "relative_humidity_2m", &hum);
+        json_get_double_in(cur_o, cur_e, "wind_speed_10m", &wind);
+        json_get_double_in(cur_o, cur_e, "weather_code", &wcode);
+    }
+    if (day_o && day_e) {
+        json_get_double_in(day_o, day_e, "temperature_2m_max", &hi_c);
+        json_get_double_in(day_o, day_e, "temperature_2m_min", &lo_c);
+        json_get_double_in(day_o, day_e, "precipitation_probability_max", &precip);
+    }
+    http_buf_free(&wbuf);
+
+    if (!has_cur) {
+        snprintf(json_out, json_cap, "{\"error\": \"failed to parse Open-Meteo response\"}");
+        return 0;
+    }
+
+    double temp_f = temp_c * 9.0 / 5.0 + 32.0;
+    double feels_f = feels_c * 9.0 / 5.0 + 32.0;
+    char full_loc[168];
+    if (country[0]) snprintf(full_loc, sizeof(full_loc), "%s, %s", loc_name[0] ? loc_name : city, country);
+    else            snprintf(full_loc, sizeof(full_loc), "%s", loc_name[0] ? loc_name : city);
+
+    snprintf(json_out, json_cap,
+             "{\"location\": \"%s\", \"condition\": \"%s\", \"temp_c\": %.1f, \"temp_f\": %.1f, "
+             "\"feels_like_c\": %.1f, \"feels_like_f\": %.1f, \"humidity_pct\": %.0f, \"wind_kmh\": %.1f, "
+             "\"high_c\": %.1f, \"low_c\": %.1f, \"precip_prob_pct\": %.0f, \"timezone\": \"%s\", \"source\": \"Open-Meteo\", \"error\": null}",
+             full_loc, wmo_code_to_text((int)wcode), temp_c, temp_f, feels_c, feels_f,
+             hum, wind, hi_c, lo_c, precip, tz);
     return 0;
 }

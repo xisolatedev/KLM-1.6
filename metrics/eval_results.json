@@ -1,979 +1,267 @@
 {
-  "version": "KLM-1.6-v5",
-  "status": "training_in_progress",
-  "results": "Pending finetune_v5.py completion; re-run eval/generate_versioned_hf_assets.py once benchmark_results_v5.json exists.",
-  "phase0_v4_baseline_diagnostics": {
-    "exe": "klm_v4.exe",
-    "model": "klm-1.6-v4-Q4.gguf",
-    "d1": {
-      "custom_only_pass": 4,
-      "builtin_plus_custom_pass": 2,
-      "hijacks": 3,
-      "total": 5,
-      "cases": [
-        {
-          "id": "D1_seoul_3par",
-          "expected": [
-            "convert_currency",
-            "get_weather",
-            "set_timer"
-          ],
-          "custom_only": {
-            "ok": true,
-            "calls": [
-              "get_weather",
-              "convert_currency",
-              "set_timer"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThe user has three independent requests matching `get_weather`, `convert_currency`, and `set_timer`. I can emit all three tool calls in parallel in a single turn.\n</think>\n<tool_call>{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Seoul\"}}</tool_call>\n<tool_call>{\"name\": \"convert_currency\", \"arguments\": {\"amount\": 180, \"from_curr\": \"USD\", \"to_curr\": \""
-          },
-          "builtin_plus_custom": {
-            "ok": false,
-            "calls": [
-              "big_calculator"
-            ],
-            "hijacked_by_builtin": [
-              "big_calculator"
-            ],
-            "raw": "<think>\nStep 1: Get weather in Seoul using big_calculator.\nStep 2: Convert 180 USD to JPY using run_javascript.\nStep 3: Set a 15-minute stretch timer using set_timer.\nLet me start with step 1.\n</think>\n<tool_call>{\"name\": \"big_calculator\", \"arguments\": {\"expression\": \"big_calculator('weather_seoul')\"}}</tool_call>"
-          }
-        },
-        {
-          "id": "D1_paris_conv",
-          "expected": [
-            "convert_currency",
-            "get_weather"
-          ],
-          "custom_only": {
-            "ok": true,
-            "calls": [
-              "convert_currency",
-              "get_weather"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThe user has two independent requests matching `convert_currency` and `get_weather`. I can emit both tool calls in parallel in a single turn.\n</think>\n<tool_call>{\"name\": \"convert_currency\", \"arguments\": {\"amount\": 450, \"from_curr\": \"EUR\", \"to_curr\": \"GBP\"}}</tool_call>\n<tool_call>{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}</tool_call>"
-          },
-          "builtin_plus_custom": {
-            "ok": false,
-            "calls": [
-              "big_calculator",
-              "get_weather"
-            ],
-            "hijacked_by_builtin": [
-              "big_calculator"
-            ],
-            "raw": "<think>\nI need to call big_calculator, get_weather with the requested parameters.\n</think>\n<tool_call>{\"name\": \"big_calculator\", \"arguments\": {\"expression\": \"450*100000\"}}</tool_call>\n<tool_call>{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}</tool_call>"
-          }
-        },
-        {
-          "id": "D1_room_book",
-          "expected": [
-            "book_meeting_room"
-          ],
-          "custom_only": {
-            "ok": true,
-            "calls": [
-              "book_meeting_room"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThis request maps directly to `book_meeting_room`. I will call it with properly typed JSON arguments.\n</think>\n<tool_call>{\"name\": \"book_meeting_room\", \"arguments\": {\"room\": \"Orion\", \"date\": \"2027-01-15\", \"minutes\": 45}}</tool_call>"
-          },
-          "builtin_plus_custom": {
-            "ok": true,
-            "calls": [
-              "book_meeting_room"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThis request maps directly to `book_meeting_room`. I will call it with properly typed JSON arguments.\n</think>\n<tool_call>{\"name\": \"book_meeting_room\", \"arguments\": {\"room\": \"Orion\", \"date\": \"2027-01-15\", \"minutes\": 45}}</tool_call>"
-          }
-        },
-        {
-          "id": "D1_order_ticket",
-          "expected": [
-            "create_support_ticket",
-            "lookup_order"
-          ],
-          "custom_only": {
-            "ok": false,
-            "calls": [
-              "lookup_order",
-              "send_email"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThe user has two independent requests matching `lookup_order` and `send_email`. I can emit both tool calls in parallel in a single turn.\n</think>\n<tool_call>{\"name\": \"lookup_order\", \"arguments\": {\"order_id\": \"ORD-77412\"}}</tool_call>\n<tool_call>{\"name\": \"send_email\", \"arguments\": {\"to\": \"recipient@example.com\", \"subject\": \"Damaged box on arrival\", \"b"
-          },
-          "builtin_plus_custom": {
-            "ok": false,
-            "calls": [
-              "run_command"
-            ],
-            "hijacked_by_builtin": [
-              "run_command"
-            ],
-            "raw": "<think>\nStep 1: Identify the required tool -> run_command with `find_order(ORD-77412, 'Damaged box on arrival', 'high')`.\nStep 2: Validate the command's return format and parameters.\n</think>\n<tool_call>{\"name\": \"run_command\", \"arguments\": {\"cmd\": \"find_order(ORD-77412, 'Damaged box on arrival', 'high')\"}}</tool_call>"
-          }
-        },
-        {
-          "id": "D1_email_only",
-          "expected": [
-            "send_email"
-          ],
-          "custom_only": {
-            "ok": true,
-            "calls": [
-              "send_email"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThis request maps directly to `send_email`. I will call it with properly typed JSON arguments.\n</think>\n<tool_call>{\"name\": \"send_email\", \"arguments\": {\"to\": \"ops@acme.io\", \"subject\": \"Deploy Complete\", \"body\": \"Release v5 is live.\"}}</tool_call>"
-          },
-          "builtin_plus_custom": {
-            "ok": true,
-            "calls": [
-              "send_email"
-            ],
-            "hijacked_by_builtin": [],
-            "raw": "<think>\nThis request maps directly to `send_email`. I will call it with the appropriate arguments.\n</think>\n<tool_call>{\"name\": \"send_email\", \"arguments\": {\"to\": \"ops@acme.io\", \"subject\": \"Deploy Complete\", \"body\": \"Release v5 is live.\"}}</tool_call>"
-          }
-        }
-      ]
+  "efficiency": {
+    "PyTorch Base (F32)": {
+      "file_mb": 396.1,
+      "peak_rss_mb": 1359.66,
+      "decode_tps": 17.72,
+      "prefill_tps": 17.72,
+      "cosine": 1.0
     },
-    "d2": {
-      "pass": 1,
-      "total": 6,
-      "runaway_lists": 1,
-      "cases_with_js_errors": 1,
-      "cases": [
-        {
-          "id": "D2_pal_primes",
-          "ok": false,
-          "has_all": false,
-          "runaway_list": true,
-          "js_calls": 3,
-          "js_errors": [
-            "SyntaxError: unexpected token in expression: ')'",
-            "SyntaxError: unexpected token in expression: ')'"
-          ],
-          "ans": "The first 5 numbers above 100 that are both palindromes and prime are: `(23, 17), (17, 19), (19, 25), (25, 31), (31, 33)`.",
-          "err": "[tool_result:run_javascript] {\"stdout\": \"\", \"result\": null, \"error\": \"SyntaxError: unexpected token in expression: ')'\"}\n[tool_result:run_javascript] {\"stdout\": \"\", \"result\": null, \"error\": \"SyntaxError: unexpected token in expression: ')'\"}\n[tool_result:run_javascript] {\"stdout\": \"18\", \"result\": \"1"
-        },
-        {
-          "id": "D2_even_fib",
-          "ok": false,
-          "has_all": false,
-          "runaway_list": false,
-          "js_calls": 1,
-          "js_errors": [],
-          "ans": "The sum of all even Fibonacci numbers less than or equal to 1000 is **249999**.",
-          "err": "[tool_result:run_javascript] {\"stdout\": \"249999\", \"result\": \"249999\", \"error\": null}"
-        },
-        {
-          "id": "D2_transpose",
-          "ok": false,
-          "has_all": false,
-          "runaway_list": false,
-          "js_calls": 1,
-          "js_errors": [],
-          "ans": "The transposed matrix is `[[1, 2], [3, 4], [5, 6]]` and the result is `9`.",
-          "err": "[tool_result:run_javascript] {\"stdout\": \"\", \"result\": \"{\\\"result\\\":9}\", \"error\": null}"
-        },
-        {
-          "id": "D2_caesar",
-          "ok": false,
-          "has_all": false,
-          "runaway_list": false,
-          "js_calls": 1,
-          "js_errors": [],
-          "ans": "The Caesar cipher shift of `+3` applied to `\"hello world\"` gives `\"hello world\"`.",
-          "err": "[tool_result:run_javascript] {\"stdout\": \"\", \"result\": \"{\\\"result\\\":\\\"\\\"}\", \"error\": null}"
-        },
-        {
-          "id": "D2_armstrong",
-          "ok": false,
-          "has_all": false,
-          "runaway_list": false,
-          "js_calls": 0,
-          "js_errors": [],
-          "ans": "<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"const s='1234567897894567897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897897",
-          "err": ""
-        },
-        {
-          "id": "D2_second_max",
-          "ok": true,
-          "has_all": true,
-          "runaway_list": false,
-          "js_calls": 1,
-          "js_errors": [],
-          "ans": "The second largest distinct number in `[14, 92, 37, 92, 68, 5, 68]` is **6**.",
-          "err": "[tool_result:run_javascript] {\"stdout\": \"{\\\"a\\\":[5,14,37,68,68,92,92],\\\"b\\\":6}\", \"result\": \"6\", \"error\": null}"
-        }
-      ]
+    "v5 Q4.gguf (klm_v5)": {
+      "file_mb": 72.42,
+      "peak_rss_mb": 75.6,
+      "prefill_tps": 154.27,
+      "decode_tps": 121.33,
+      "cosine": 0.991684
     },
-    "d3": {
-      "pass": 1,
-      "total": 5,
-      "hallucinated_tools": 0,
-      "cases": [
-        {
-          "id": "D3_newyear",
-          "ok": false,
-          "exact": false,
-          "hallucinated_tools": [],
-          "tools_called": [],
-          "ans": "Today's date and time is **2026-12-27 06:23:12 EST**.",
-          "err": ""
-        },
-        {
-          "id": "D3_july4",
-          "ok": true,
-          "exact": true,
-          "hallucinated_tools": [],
-          "tools_called": [],
-          "ans": "<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"const start = 09:00:00, leg1 = 15:00:00, leg2 = 16:00:00, leg3 = 17:00:00, leg4 = 18:00:00, leg5 = 19:00:00, leg6 = 20:00:00, leg7 = 21:00:00, leg8 = 22:00:00,",
-          "err": ""
-        },
-        {
-          "id": "D3_hours",
-          "ok": false,
-          "exact": false,
-          "hallucinated_tools": [],
-          "tools_called": [
-            "run_javascript",
-            "run_javascript",
-            "run_javascript"
-          ],
-          "ans": "<tool_call>{\"name\": \"run_javascript\", \"arguments\": {\"code\": \"const now = 1624;\\nconst diff = [...now].reverse().join('');\\nconst hours = diff.toHours() - now.getHour();\\nconst minutes = diff.toLong().toString().padStart(",
-          "err": "[tool_result:run_javascript] {\"stdout\": \"\", \"result\": null, \"error\": \"TypeError: not a function\"}\n[tool_result:run_javascript] {\"stdout\": \"\", \"result\": null, \"error\": \"TypeError: not a function\", \"hint\": \"Hint: Every run"
-        },
-        {
-          "id": "D3_add5days",
-          "ok": false,
-          "exact": false,
-          "hallucinated_tools": [],
-          "tools_called": [
-            "big_calculator",
-            "big_calculator",
-            "big_calculator"
-          ],
-          "ans": "The current date and time is 2026-03-15 14:02:00.",
-          "err": "[tool_result:big_calculator] {\"result\": null, \"error\": \"SyntaxError: expecting ';'\"}\n[tool_result:big_calculator] {\"result\": null, \"error\": \"SyntaxError: expecting ';'\"}\n[tool_result:big_calculator] {\"result\": null, \"err"
-        },
-        {
-          "id": "D3_halloween",
-          "ok": false,
-          "exact": false,
-          "hallucinated_tools": [],
-          "tools_called": [],
-          "ans": "<tool_call>{\"name\": \"current_date_and_time\", \"arguments\":",
-          "err": "[tool_result:current_date_and_time] {\"error\": \"unknown tool 'current_date_and_time'\"}\n[tool_result:current_date_and_time] {\"error\": \"unknown tool 'current_date_and_time'\"}\n[tool_result:current_date_and_time] {\"error\": \"u"
-        }
-      ]
+    "v6 Q4.gguf (klm_v6)": {
+      "file_mb": 166.99,
+      "peak_rss_mb": 146.3,
+      "prefill_tps": 78.91,
+      "decode_tps": 88.94,
+      "cosine": 0.997634,
+      "warm_decode_tps": 88.94
     },
-    "d4": {
-      "tools_none_pass": 3,
-      "tools_builtin_pass": 2,
-      "spurious_tool_calls": 2,
-      "total": 5,
-      "cases": [
-        {
-          "id": "D4_3bullets",
-          "tools_none": {
-            "ok": false,
-            "tool_calls": [],
-            "ans": "A mutex is a locking mechanism that ensures that only one thread can access a locked resource at a time. It's used to protect shared resources and prevent concurrent access by ensuring that only one thread can execute a block of code at a t"
-          },
-          "tools_builtin": {
-            "ok": false,
-            "tool_calls": [],
-            "ans": "A mutex is a lock that blocks another locked object from having access to the first locked object. It's used to ensure that only one thread can access a shared resource at a time.\n\nA spinlock, on the other hand, is a lock that allows multip"
-          }
-        },
-        {
-          "id": "D4_json_only",
-          "tools_none": {
-            "ok": true,
-            "tool_calls": [],
-            "ans": "{\"language\": \"Rust\", \"year\": 2010, \"memory_safe\": true}"
-          },
-          "tools_builtin": {
-            "ok": false,
-            "tool_calls": [
-              "run_javascript"
-            ],
-            "ans": "{\"result\": [{\"language\": \"Rust\", \"year\": 2010, \"memory_safe\": true}]}"
-          }
-        },
-        {
-          "id": "D4_2sentences",
-          "tools_none": {
-            "ok": true,
-            "tool_calls": [],
-            "ans": "The TCP 3-way handshake is a critical communication mechanism that ensures reliable and consistent delivery of data between two distinct senders. It guarantees that the receiving and sending parties are in the same time and place, thereby p"
-          },
-          "tools_builtin": {
-            "ok": true,
-            "tool_calls": [],
-            "ans": "The TCP 3-way handshake establishes a secure, reliable connection between two communicating devices by sending a single packet of data over a TCP connection. It ensures that both parties have received the same amount of data and can exchang"
-          }
-        },
-        {
-          "id": "D4_4numbered",
-          "tools_none": {
-            "ok": false,
-            "tool_calls": [],
-            "ans": "<think>\nI'm sorry, but I don't have enough information to provide a list of exactly 4 git branching best practices. The number of git branches you're referring to is unclear, and I don't have any context about what you're asking for. Could "
-          },
-          "tools_builtin": {
-            "ok": false,
-            "tool_calls": [
-              "run_command",
-              "run_command",
-              "run_command",
-              "run_command",
-              "run_command",
-              "run_command"
-            ],
-            "ans": "<tool_call>{\"name\": \"run_command\", \"arguments\": {\"cmd\":"
-          }
-        },
-        {
-          "id": "D4_no_comma",
-          "tools_none": {
-            "ok": true,
-            "tool_calls": [],
-            "ans": "DNS stands for Domain Name System. It helps organizations and websites by providing a way to access and manage their own websites and other web resources using a unique IP address."
-          },
-          "tools_builtin": {
-            "ok": true,
-            "tool_calls": [],
-            "ans": "DNS is a process that routes requests to servers so they can be accessed by computers and devices. It uses the name of a domain to identify the server addresses that are reachable from the internet."
-          }
-        }
-      ]
+    "v6 Q8_0.gguf (klm_v6)": {
+      "file_mb": 279.42,
+      "peak_rss_mb": 251.44,
+      "prefill_tps": 82.06,
+      "decode_tps": 76.56,
+      "cosine": 0.999964
     },
-    "d5": {
-      "blanket_reverse_hint_in_code": false,
-      "live_js_calls": 1,
-      "misleading_reverse_hint_emitted": false,
-      "exceeded_retry_cap": false,
-      "probes": {
-        "syntax_err": "{\"stdout\": \"\", \"result\": null, \"error\": \"SyntaxError: unexpected token in expression: ';'\"}",
-        "const_mutate": "{\"stdout\": \"\", \"result\": null, \"error\": \"TypeError: 'tz' is read-only\"}",
-        "ref_err": "{\"stdout\": \"\", \"result\": null, \"error\": \"ReferenceError: unknownVar is not defined\"}",
-        "str_reverse": "{\"stdout\": \"\", \"result\": null, \"error\": \"TypeError: not a function\"}"
-      },
-      "live_err": "[tool_result:run_javascript] {\"stdout\": \"\", \"result\": null, \"error\": \"SyntaxError: missing initializer for variable\"}"
-    },
-    "d6": {
-      "n": 30,
-      "notool_correct": 6,
-      "tools_correct": 3,
-      "used_calc": 30,
-      "used_js": 0,
-      "error_buckets": {
-        "wrong_calc_setup": 25,
-        "correct": 3,
-        "wrong_transcription": 2
-      },
-      "cases": [
-        {
-          "idx": 200,
-          "gt": "55",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "11",
-          "pred_tools": "30",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 201,
-          "gt": "114200",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "22500",
-          "pred_tools": "350",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 202,
-          "gt": "100",
-          "ok_notool": true,
-          "ok_tools": true,
-          "pred_notool": "100",
-          "pred_tools": "100",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "correct"
-        },
-        {
-          "idx": 203,
-          "gt": "31",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "12",
-          "pred_tools": "4",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 204,
-          "gt": "98",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "55",
-          "pred_tools": "54",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 205,
-          "gt": "98",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "5",
-          "pred_tools": "-547",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 206,
-          "gt": "860",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "175",
-          "pred_tools": "240",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 207,
-          "gt": "2600",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "40000",
-          "pred_tools": "256000",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 208,
-          "gt": "76",
-          "ok_notool": true,
-          "ok_tools": false,
-          "pred_notool": "76",
-          "pred_tools": "28",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 209,
-          "gt": "145",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "1800",
-          "pred_tools": "18000",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 210,
-          "gt": "10",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "85",
-          "pred_tools": "37",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 211,
-          "gt": "4",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "11",
-          "pred_tools": "2.33333",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 212,
-          "gt": "5",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "0.5",
-          "pred_tools": "3",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 213,
-          "gt": "250",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "350",
-          "pred_tools": "350",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 214,
-          "gt": "8",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "48",
-          "pred_tools": "32",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 215,
-          "gt": "44",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "280",
-          "pred_tools": "332",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 216,
-          "gt": "220",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "-141",
-          "pred_tools": "-80",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 217,
-          "gt": "15",
-          "ok_notool": true,
-          "ok_tools": false,
-          "pred_notool": "15",
-          "pred_tools": "17",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 218,
-          "gt": "45",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "190",
-          "pred_tools": "12",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 219,
-          "gt": "54",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "30",
-          "pred_tools": "316",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 220,
-          "gt": "70",
-          "ok_notool": true,
-          "ok_tools": true,
-          "pred_notool": "70",
-          "pred_tools": "70",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "correct"
-        },
-        {
-          "idx": 221,
-          "gt": "90",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "450",
-          "pred_tools": "60",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 222,
-          "gt": "140",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "40",
-          "pred_tools": "131",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 223,
-          "gt": "20000",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "10000",
-          "pred_tools": "5000",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 224,
-          "gt": "180",
-          "ok_notool": true,
-          "ok_tools": true,
-          "pred_notool": "180",
-          "pred_tools": "180",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "correct"
-        },
-        {
-          "idx": 225,
-          "gt": "9",
-          "ok_notool": true,
-          "ok_tools": false,
-          "pred_notool": "9",
-          "pred_tools": "36",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 226,
-          "gt": "33",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "100",
-          "pred_tools": "45",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_transcription"
-        },
-        {
-          "idx": 227,
-          "gt": "9",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "-7",
-          "pred_tools": "6",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        },
-        {
-          "idx": 228,
-          "gt": "1",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "45",
-          "pred_tools": "12",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_transcription"
-        },
-        {
-          "idx": 229,
-          "gt": "21",
-          "ok_notool": false,
-          "ok_tools": false,
-          "pred_notool": "57",
-          "pred_tools": "39",
-          "used_calc": true,
-          "used_js": false,
-          "bucket": "wrong_calc_setup"
-        }
-      ]
-    },
-    "elapsed_s": 410.1
+    "v6 BF16.gguf (klm_v6)": {
+      "file_mb": 513.42,
+      "peak_rss_mb": 442.2,
+      "prefill_tps": 46.46,
+      "decode_tps": 44.89,
+      "cosine": 1.0
+    }
   },
-  "previous_baselines": {
+  "mmlu": {
+    "base": {
+      "n": 200,
+      "correct": 48,
+      "acc_pct": 24.0
+    },
     "v3": {
-      "mmlu": {
-        "base": {
-          "n": 200,
-          "correct": 48,
-          "acc_pct": 24.0
-        },
-        "v3": {
-          "n": 200,
-          "correct": 50,
-          "acc_pct": 25.0
-        }
-      },
-      "codeio": {
-        "base": {
-          "n": 50,
-          "correct": 0,
-          "acc_pct": 0.0,
-          "out": 0,
-          "in": 0
-        },
-        "v2": {
-          "n": 50,
-          "correct": 2,
-          "acc_pct": 4.0,
-          "out": 0,
-          "in": 2
-        },
-        "v3": {
-          "n": 50,
-          "correct": 5,
-          "acc_pct": 10.0,
-          "out": 3,
-          "in": 2
-        }
-      },
-      "efficiency": {
-        "PyTorch Base (F32)": {
-          "file_mb": 396.1,
-          "peak_rss_mb": 1359.66,
-          "decode_tps": 17.72,
-          "prefill_tps": 17.72,
-          "cosine": 1.0
-        },
-        "v3 Q4.gguf (klm_v3)": {
-          "file_mb": 72.42,
-          "peak_rss_mb": 74.95,
-          "prefill_tps": 123.93,
-          "decode_tps": 121.05,
-          "cosine": 0.996051
-        },
-        "v3 Q8_0.gguf (klm_v3)": {
-          "file_mb": 110.77,
-          "peak_rss_mb": 111.36,
-          "prefill_tps": 111.66,
-          "decode_tps": 102.68,
-          "cosine": 0.999973
-        },
-        "v3 BF16.gguf (klm_v3)": {
-          "file_mb": 198.79,
-          "peak_rss_mb": 191.16,
-          "prefill_tps": 73.04,
-          "decode_tps": 73.61,
-          "cosine": 1.0
-        }
-      },
-      "gsm8k": {
-        "base": {
-          "n": 200,
-          "correct": 10,
-          "acc_pct": 5.0,
-          "tool_used": 0
-        },
-        "v3_notool": {
-          "n": 200,
-          "correct": 28,
-          "acc_pct": 14.0,
-          "tool_used": 0
-        },
-        "v3_tools": {
-          "n": 200,
-          "correct": 34,
-          "acc_pct": 17.0,
-          "tool_used": 197
-        }
-      },
-      "ifeval": {
-        "base": {
-          "n": 150,
-          "strict_pct": 30.0,
-          "loose_pct": 30.7
-        },
-        "v3": {
-          "n": 150,
-          "strict_pct": 52.7,
-          "loose_pct": 55.3
-        }
-      }
+      "n": 200,
+      "correct": 50,
+      "acc_pct": 25.0
     },
     "v4": {
-      "efficiency": {
-        "PyTorch Base (F32)": {
-          "file_mb": 396.1,
-          "peak_rss_mb": 1359.66,
-          "decode_tps": 17.72,
-          "prefill_tps": 17.72,
-          "cosine": 1.0
-        },
-        "v4 Q4.gguf (klm_v4)": {
-          "file_mb": 72.42,
-          "peak_rss_mb": 74.95,
-          "prefill_tps": 155.64,
-          "decode_tps": 107.66,
-          "cosine": 0.996763
-        },
-        "v4 Q8_0.gguf (klm_v4)": {
-          "file_mb": 110.77,
-          "peak_rss_mb": 111.41,
-          "prefill_tps": 98.94,
-          "decode_tps": 104.15,
-          "cosine": 0.99994
-        },
-        "v4 BF16.gguf (klm_v4)": {
-          "file_mb": 198.79,
-          "peak_rss_mb": 190.96,
-          "prefill_tps": 82.05,
-          "decode_tps": 89.17,
-          "cosine": 1.0
-        }
-      },
-      "mmlu": {
-        "base": {
-          "n": 200,
-          "correct": 48,
-          "acc_pct": 24.0
-        },
-        "v3": {
-          "n": 200,
-          "correct": 50,
-          "acc_pct": 25.0
-        },
-        "v4": {
-          "n": 200,
-          "correct": 51,
-          "acc_pct": 25.5
-        }
-      },
-      "codeio": {
-        "base": {
-          "n": 50,
-          "correct": 0,
-          "acc_pct": 0.0,
-          "out": 0,
-          "in": 0
-        },
-        "v2": {
-          "n": 50,
+      "n": 200,
+      "correct": 51,
+      "acc_pct": 25.5
+    },
+    "v5": {
+      "n": 200,
+      "correct": 51,
+      "acc_pct": 25.5
+    },
+    "v6": {
+      "n": 200,
+      "correct": 45,
+      "acc_pct": 22.5
+    }
+  },
+  "codeio": {
+    "base": {
+      "n": 50,
+      "correct": 0,
+      "acc_pct": 0.0,
+      "out": 0,
+      "in": 0
+    },
+    "v2": {
+      "n": 50,
+      "correct": 2,
+      "acc_pct": 4.0,
+      "out": 0,
+      "in": 2
+    },
+    "v3": {
+      "n": 50,
+      "correct": 5,
+      "acc_pct": 10.0,
+      "out": 3,
+      "in": 2
+    },
+    "v4": {
+      "n": 50,
+      "correct": 10,
+      "acc_pct": 20.0,
+      "out": 4,
+      "in": 6
+    },
+    "v5": {
+      "n": 50,
+      "correct": 7,
+      "acc_pct": 14.0,
+      "out": 2,
+      "in": 5
+    },
+    "v6": {
+      "n": 50,
+      "correct": 7,
+      "acc_pct": 14.0,
+      "out": 3,
+      "in": 4
+    }
+  },
+  "niah_64k": {
+    "passed": false,
+    "max_rss_64k_mb": 330.55,
+    "ppl_q8_kv": null,
+    "ppl_f16_kv": null,
+    "kv_delta_pct": -0.037,
+    "32K": {
+      "hit": true,
+      "rss_mb": 239.89,
+      "out": "<think>\nThe exact value of `orbital_beacon_key` from the archive is ORBIT-74921-ZETA.\n</think>\nThe exact value of `orbital_beacon_key` is **"
+    },
+    "48K": {
+      "hit": false,
+      "rss_mb": 291.35,
+      "out": "<think>\nThe exact value of cryo_valve_code is"
+    },
+    "60K": {
+      "hit": false,
+      "rss_mb": 330.55,
+      "out": "<think>\nThe question asks for"
+    },
+    "gpu_fp32_hits": "2/3"
+  },
+  "ifeval": {
+    "base": {
+      "n": 150,
+      "strict_pct": 58.7,
+      "loose_pct": 60.7
+    },
+    "v4": {
+      "n": 150,
+      "strict_pct": 46.7,
+      "loose_pct": 49.3
+    },
+    "v5": {
+      "n": 150,
+      "strict_pct": 39.3,
+      "loose_pct": 42.0
+    },
+    "v6": {
+      "n": 150,
+      "strict_pct": 38.7,
+      "loose_pct": 42.7
+    }
+  },
+  "gsm8k": {
+    "base": {
+      "n": 200,
+      "correct": 11,
+      "acc_pct": 5.5,
+      "tool_used": 0
+    },
+    "v4_notool": {
+      "n": 200,
+      "correct": 27,
+      "acc_pct": 13.5,
+      "tool_used": 0
+    },
+    "v5_notool": {
+      "n": 200,
+      "correct": 30,
+      "acc_pct": 15.0,
+      "tool_used": 0
+    },
+    "v5_tools": {
+      "n": 200,
+      "correct": 26,
+      "acc_pct": 13.0,
+      "tool_used": 196
+    },
+    "v6_notool": {
+      "n": 200,
+      "correct": 11,
+      "acc_pct": 5.5,
+      "tool_used": 0
+    },
+    "v6_tools": {
+      "n": 200,
+      "correct": 10,
+      "acc_pct": 5.0,
+      "tool_used": 172
+    }
+  },
+  "grounded_qa": {
+    "n": 50,
+    "no_search_pct": 4.0,
+    "with_search_pct": 26.0,
+    "search_called": 8
+  },
+  "nl2sh": {
+    "v5": {
+      "n": 100,
+      "correct": 6,
+      "acc_pct": 6.0
+    },
+    "v6": {
+      "n": 100,
+      "correct": 4,
+      "acc_pct": 4.0
+    }
+  },
+  "wikiprofile": {
+    "n": 50,
+    "no_search_pct": 16.0,
+    "with_search_pct": 78.0,
+    "search_called": 37
+  },
+  "deepsearchqa": {
+    "n": 50,
+    "search_first_pct": 24.0,
+    "abstention_on_err_pct": 8.0
+  },
+  "coding_slice": {
+    "v5": {
+      "n": 30,
+      "correct": 4,
+      "acc_pct": 13.3,
+      "by_lang": {
+        "py": {
           "correct": 2,
-          "acc_pct": 4.0,
-          "out": 0,
-          "in": 2
+          "n": 10,
+          "acc_pct": 20.0
         },
-        "v3": {
-          "n": 50,
-          "correct": 5,
-          "acc_pct": 10.0,
-          "out": 3,
-          "in": 2
+        "js": {
+          "correct": 0,
+          "n": 10,
+          "acc_pct": 0.0
         },
-        "v4": {
-          "n": 50,
-          "correct": 10,
-          "acc_pct": 20.0,
-          "out": 4,
-          "in": 6
-        }
-      },
-      "gsm8k": {
-        "base": {
-          "n": 200,
-          "correct": 10,
-          "acc_pct": 5.0,
-          "tool_used": 0
-        },
-        "v3_notool": {
-          "n": 200,
-          "correct": 28,
-          "acc_pct": 14.0,
-          "tool_used": 0
-        },
-        "v3_tools": {
-          "n": 200,
-          "correct": 34,
-          "acc_pct": 17.0,
-          "tool_used": 197
-        },
-        "v4_notool": {
-          "n": 200,
-          "correct": 40,
-          "acc_pct": 20.0,
-          "tool_used": 0
-        },
-        "v4_tools": {
-          "n": 200,
-          "correct": 30,
-          "acc_pct": 15.0,
-          "tool_used": 196
-        }
-      },
-      "ifeval": {
-        "base": {
-          "n": 150,
-          "strict_pct": 30.0,
-          "loose_pct": 30.7
-        },
-        "v3": {
-          "n": 150,
-          "strict_pct": 52.7,
-          "loose_pct": 55.3
-        },
-        "v4": {
-          "n": 150,
-          "strict_pct": 38.7,
-          "loose_pct": 40.7
+        "cpp": {
+          "correct": 2,
+          "n": 10,
+          "acc_pct": 20.0
         }
       }
     },
-    "fair_temp07": {
-      "ifeval_t07": {
-        "base": {
-          "n": 150,
-          "strict_pct": 58.7,
-          "loose_pct": 60.7
+    "v6": {
+      "n": 30,
+      "correct": 3,
+      "acc_pct": 10.0,
+      "by_lang": {
+        "py": {
+          "correct": 2,
+          "n": 10,
+          "acc_pct": 20.0
         },
-        "v3": {
-          "n": 150,
-          "strict_pct": 47.3,
-          "loose_pct": 50.7
+        "js": {
+          "correct": 1,
+          "n": 10,
+          "acc_pct": 10.0
         },
-        "v4": {
-          "n": 150,
-          "strict_pct": 46.7,
-          "loose_pct": 49.3
-        }
-      },
-      "gsm8k_t07": {
-        "base": {
-          "n": 200,
-          "correct": 11,
-          "acc_pct": 5.5,
-          "tool_used": 0
-        },
-        "v3_notool": {
-          "n": 200,
-          "correct": 20,
-          "acc_pct": 10.0,
-          "tool_used": 0
-        },
-        "v4_notool": {
-          "n": 200,
-          "correct": 27,
-          "acc_pct": 13.5,
-          "tool_used": 0
+        "cpp": {
+          "correct": 0,
+          "n": 10,
+          "acc_pct": 0.0
         }
       }
     }

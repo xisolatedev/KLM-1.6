@@ -1,0 +1,36 @@
+KLM-1.6-Chat Edge Upgrades (v3 / v4 / v5 / v6.0 4-Expert MoE) & Pure-C11/WASM Engine
+=======================================================================================
+
+Upstream Base Model Attribution
+-------------------------------
+Base architecture and initial pretrained weights:
+  - Model:        MinimaLabs/KLM-1.6-Chat (99M Hybrid Gated DeltaNet-2 + GQA Attention + N-Gram Memory)
+  - Organization: MinimaLabs (https://huggingface.co/MinimaLabs/KLM-1.6-Chat)
+  - Base License: Apache-2.0 (see LICENSE)
+
+Derivative Work, 4-Expert MoE Upcycling, RLVR/SFT Training & Pure-C11 Engine Attribution
+-----------------------------------------------------------------------------------------
+  - Author:       xisolatedev
+  - Organization: isolatedstudios
+  - Profile:      https://huggingface.co/isolatedstudios
+  - Collection:   https://huggingface.co/collections/isolatedstudios/klm-16
+  - Release License (v6.0 & v5/v6 GGUF Weights): Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0)
+    https://creativecommons.org/licenses/by-sa/4.0/
+
+Under CC-BY-SA-4.0, any redistribution, quantization, distillation, or fine-tuning of KLM-1.6-v6.0
+must provide prominent attribution to both MinimaLabs/KLM-1.6-Chat and xisolatedev (isolatedstudios),
+indicate changes made, and distribute derivative weights under a compatible ShareAlike license.
+
+Third-Party Datasets & Embedded Libraries
+-----------------------------------------
+- QuickJS / quickjs-ng (MIT License)
+- SQLite3 Amalgamation with FTS5 (Public Domain)
+- Open-Meteo Weather & Geocoding API (CC-BY-4.0, zero-key public weather data)
+- Training & calibration datasets (all non-NC permissive licenses: Apache-2.0, MIT, CC-BY-4.0, CC-BY-SA-4.0):
+  * hkust-nlp/CodeIO-PyEdu-Reasoning (Apache-2.0)
+  * nvidia/OpenCodeReasoning-2, nvidia/Nemotron-SFT-OpenCode-v1, nvidia/When2Call, nvidia/Nemotron-RL-* (CC-BY-4.0 / NVIDIA Open Model)
+  * OpenCoder-LLM/opc-sft-stage2, Modotte/CodeX-* (Apache-2.0 / MIT)
+  * mecha-org/linux-command-dataset (Apache-2.0), westenfelder/NL2SH-ALFA (MIT), mshojaei77/terminal-command-execution-sft (mixed permissive upstream)
+  * Agent-Ark/Toucan-1.5M, Nanbeige/ToolMind, Salesforce/xlam-function-calling-60k, MadeAgents/xlam-irrelevance-7.5k (Apache-2.0 / CC-BY-4.0)
+  * TinyNX/GroundInstruct (CC-BY-SA-4.0), google/WikiProfile (CC-BY-SA-4.0), jmhb/PaperSearchQA, google/FACTS-grounding-public
+  * HuggingFaceTB/smol-smoltalk (Apache-2.0), aimar00/OpenFrontier-10K preferences_clean (MIT)

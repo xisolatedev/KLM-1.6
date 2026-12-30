@@ -10,6 +10,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "klm_http.h"
+#include "klm_mcp.h"
+#include "klm_memory.h"
 
 struct klm_tokenizer_s;
 
@@ -30,7 +32,11 @@ typedef struct {
     klm_tool_def_t   tools[KLM_MAX_TOOLS];
     int              count;
     bool             auto_approve;
+    bool             safe_shell;
     klm_search_cfg_t search_cfg;
+    klm_memory_db_t *mem_db;
+    const char      *astra_bin;
+    const char      *fixed_time; /* --fixed-time override solely for get_current_time tool */
 } klm_tool_registry_t;
 
 typedef struct {
@@ -38,13 +44,16 @@ typedef struct {
     char *args_json; /* heap-allocated JSON object string for arguments */
 } klm_tool_call_t;
 
-/* Per-turn guard preventing stateless JS retry loops and injecting context-aware recovery hints. */
+/* Per-turn guard preventing duplicate tool loops, stateless JS retry loops, and >6 tool calls/turn. */
 typedef struct {
     uint64_t last_fail_hash;
     int      consecutive_dup_fails;
     int      total_consec_fails;
     bool     had_prior_js_error;
     bool     stop_retries;
+    uint64_t seen_call_hashes[16];
+    int      seen_call_count;
+    int      total_calls_this_turn;
 } klm_turn_guard_t;
 
 /* Constrained <tool_call> tool-name logit mask & runaway sequence detector.
@@ -57,6 +66,9 @@ void klm_turn_guard_reset(klm_turn_guard_t *g);
 void klm_tools_init(klm_tool_registry_t *reg, bool auto_approve);
 void klm_tools_free(klm_tool_registry_t *reg);
 int  klm_tools_register_builtins(klm_tool_registry_t *reg);
+int  klm_tools_register_paper_tools(klm_tool_registry_t *reg, bool enable_memory,
+                                    bool enable_docs, bool enable_astra);
+bool klm_is_destructive_shell_cmd(const char *cmd);
 int  klm_tools_load_json_file(klm_tool_registry_t *reg, const char *path);
 /* Load comma-separated tool specs: "none", "builtin", "path.json", or "builtin,path.json". */
 int  klm_tools_load_spec(klm_tool_registry_t *reg, const char *spec);
@@ -86,6 +98,7 @@ int  klm_json_get_string(const char *json, const char *key, char *out, size_t ou
 /* Direct sandboxed QuickJS runners (4 MB RAM cap, 500 ms CPU timeout, zero OS/FS/net access). */
 int  klm_eval_big_calculator(const char *expr, char *json_out, size_t json_cap);
 int  klm_eval_javascript(const char *code, char *json_out, size_t json_cap);
+int  klm_eval_current_time(const char *fixed_time, const char *tz_arg, char *json_out, size_t json_cap);
 
 /* Execute a parsed tool call. Prompts [y/N] before shell commands unless reg->auto_approve is true. */
 int  klm_tools_execute(const klm_tool_registry_t *reg, const klm_tool_call_t *call,
